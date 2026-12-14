@@ -1,8 +1,9 @@
-# Order Plugin v2.14.2 - QA Test Plan
+# Order Plugin v2.15.0 - QA Test Plan
 
 ## Prerequisites
 
-- GLPI 11.0.x instance with the Order plugin v2.14.2 installed
+- GLPI 11.0.x instance with the Order plugin v2.15.0 installed
+- No PDF program is needed on the server (2.15.0 bundles its PDF engine); PHP needs `gd` and `mbstring`, which GLPI requires anyway
 - At least one user-defined custom asset type created in **Setup > Asset Definitions** (e.g. "Laptop", "Mobile Phone"), with the **Orderable capacity enabled** on its definition and profile rights granted for the asset (upgrades grant the capacity automatically to definitions that existed before)
 - At least one Supplier configured
 - At least one Budget configured
@@ -36,6 +37,33 @@ Filled questionnaire with per-section evidence: **`QA_WYNIKI_2026-08-24.md`** (t
 Fresh-install checks: schema complete (mapping + reminder tables, `date_creation`, `is_archived`,
 `mail_header_filename`), both cron tasks registered, all 7 notifications seeded (incl. `not_invoiced`),
 run-once Orderable-capacity seed granted the capacity to the pre-existing asset definition.
+
+---
+
+## PDF engine - automated suite (2.15.0, 2026-12-14)
+
+`tests/integration/run.php` runs the OT through the plugin's own code
+(`PluginOrderOt::processAction()`: HTML, PDF, GLPI Document linked to the order, bill)
+on a real GLPI with the plugin installed - no stubs. It writes orders, assets and
+documents: run it on a throwaway instance only. Needs poppler-utils (`pdftotext`,
+`pdfinfo`, `pdffonts`, `pdfimages`) and a GLPI whose `plugins/order` is this checkout
+(copy or symlink); it logs in as glpi/glpi.
+
+```bash
+GLPI_APP=/path/to/glpi php tests/integration/run.php     # exit code 0 = all passed
+```
+
+| # | Section | Covers | Result |
+|---|---------|--------|--------|
+| p1 | Engine | Plugin active, version 2.15.0, bundled mPDF usable and pinned (VERSIONS), no `findBinary()`, no `exec` / `shell_exec` / `proc_open` / ... call and no wkhtmltopdf / Chromium string in the plugin code | PASS |
+| p2 | OT as PDF | Document is `application/pdf`, `%PDF-`, stored under `_plugins/order/ot/`, linked to the order, bill created; Polish text extractable (pdftotext); A4, one page for 6, 25 and 26 lines and two for 27 (as with wkhtmltopdf), PDF title, DejaVu Sans embedded, no image (the OT has none), title printed at the wkhtmltopdf scale; no temporary file left | PASS |
+| p3 | Engine failure | mPDF made to fail (a file where its temporary directory goes) and lib/mpdf moved aside: the OT is still attached, as `text/html`, the bill is still created, the user gets one generic warning, `order.log` has the reason, the setup page says the engine cannot run (the 2.14.2 defect left no document at all) | PASS |
+| p4 | No fetch, no local read | Local HTTP canary server: payloads typed into supplier, reference, serial, cost center, invoice and order number are printed as text with no request; raw `<img>`, `//host`, `<link>`, `@import`, CSS `url()`, SVG `<image>`, local paths, `file://` and `/etc/...` through the engine itself: no request, no image embedded; controls (data: URI, file of an allowed directory) are embedded | PASS |
+| p5 | Setup page and locales | "mPDF 8.3.2, bundled with the plugin: ready"; pl_PL strings compiled | PASS |
+
+Result on GLPI 11.0.4 / PHP 8.3 / MariaDB: **83 assertions passed**. Before / after
+samples (wkhtmltopdf with DejaVu only vs. the bundled engine) were compared side by side:
+same content, fonts, table layout, text size (title 14.75 pt vs 14.79 pt) and page count.
 
 ---
 
@@ -112,7 +140,7 @@ run-once Orderable-capacity seed granted the capacity to the pre-existing asset 
 |---|------|-------|-----------------|------|
 | 6.1 | OT action visible | Open an order with delivered items, click Actions dropdown | "Generate OT" option appears in the list | [ ] |
 | 6.2 | Cost Center prompt | Select order(s), click "Generate OT" | Popup shows with "Cost Center (MPK)" input field and submit button | [ ] |
-| 6.3 | Generate OT document | Enter a Cost Center value, click submit | Document generated, download starts (PDF or HTML depending on server) | [ ] |
+| 6.3 | Generate OT document | Enter a Cost Center value, click submit | PDF document generated, download starts (HTML only if the bundled PDF engine cannot run, see 9.4) | [ ] |
 | 6.4 | OT content - header | Open the generated document | Title "OT" centered at top, Polish/German subtitle present | [ ] |
 | 6.5 | OT content - supplier | Check "Dostawca / Producent" field | Shows the order's supplier name | [ ] |
 | 6.6 | OT content - items | Check data rows | Each delivered item has its own row with: Poz (sequential), Ilość=1, Nazwa=product reference name, Serial from GLPI asset | [ ] |
@@ -169,13 +197,15 @@ run-once Orderable-capacity seed granted the capacity to the pre-existing asset 
 
 ---
 
-## 9. PDF Generation Backends
+## 9. PDF Engine (bundled mPDF, 2.15.0)
 
 | # | Test | Steps | Expected Result | Pass |
 |---|------|-------|-----------------|------|
-| 9.1 | wkhtmltopdf | Install wkhtmltopdf, generate OT | PDF file generated | [ ] |
-| 9.2 | Chromium headless | Install chromium, remove wkhtmltopdf, generate OT | PDF file generated | [ ] |
-| 9.3 | No PDF binary | Remove all PDF binaries, generate OT | HTML file generated as fallback, download works | [ ] |
+| 9.1 | No PDF program needed | On a server without wkhtmltopdf and Chromium, generate an OT | PDF document generated, attached to the order and downloaded | [ ] |
+| 9.2 | Polish text and layout | Open the OT of an order with Polish supplier / reference names | Polish characters (ąćęłńóśźż) correct, DejaVu Sans, A4 portrait, the page count of the wkhtmltopdf OT of the same order (the suite's orders: one page up to 26 lines, two from 27), same text size as the wkhtmltopdf OTs | [ ] |
+| 9.3 | Setup page | Setup > Plugins > Orders management | "OT documents" section: "PDF engine - mPDF 8.3.2, bundled with the plugin: ready"; no wkhtmltopdf path field | [ ] |
+| 9.4 | Engine cannot run | Rename the plugin's `lib/mpdf` (test server only), generate an OT, rename it back | OT kept as an HTML document attached to the order, warning "The PDF could not be produced ...", reason in `files/_log/order.log`; setup page says the engine cannot run | [ ] |
+| 9.5 | Markup in typed text | Supplier / reference / cost center containing `<img src="http://...">` | The markup is printed as text; the server makes no request (see the automated suite) | [ ] |
 
 ---
 

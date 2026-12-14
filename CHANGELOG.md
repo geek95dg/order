@@ -5,7 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
-## [UNRELEASED]
+## [2.15.0] - 2026-12-14
+
+### Changed
+
+- OT documents are rendered by the copy of mPDF 8.3.2 the plugin now carries in `lib/mpdf/` (plain PHP, rebuilt by `tools/mpdf/build-lib.sh`). wkhtmltopdf and Chromium are no longer used or looked for, and no program is started: the plugin works on servers without them (Ubuntu 26.04 has no wkhtmltopdf and only a snap Chromium). The page set-up and the text size are those of the wkhtmltopdf documents (A4 portrait, same margins, same page count)
+- The plugin setup page shows the PDF engine: the bundled mPDF version and whether this server's PHP can run it
+
+### Fixed
+
+- When the PDF program failed, the OT's temporary HTML file was deleted before it was handed back as the fallback, so the order got no OT document at all. If the PDF engine fails now, the OT is kept as an HTML document, the user is told, and the reason is written to `order.log`
+- The OT item table's column widths added up to 104 %; the last column now has the 6 % it was always printed at
+
+### Security
+
+- The PDF engine never fetches a resource named in the document (no HTTP request, no local file read): text typed into an order cannot make the server request a URL or embed one of its files
+
+## [2.14.2] - fork changes on top of upstream 2.12.9
 
 ### Added
 

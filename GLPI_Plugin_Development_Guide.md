@@ -1791,74 +1791,71 @@ $safeFilename = 'upload_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '
 
 ## 22. PDF Generation
 
-### Fallback Chain Pattern
+### Bundled engine, no external program
+
+PDFs are rendered by a pinned copy of mPDF that the plugin carries in `lib/mpdf/`,
+through one small engine class (`inc/pdfengine.class.php`; in this plugin
+`PluginOrderPdfengine`, used by the OT document). wkhtmltopdf (abandoned, missing
+from Ubuntu 26.04) and Chromium (only a snap there) are not used, and PDF code
+never starts a program: no `exec()`, no shell.
 
 ```php
-public static function generatePDF(string $html): ?string {
-    // 1. Try wkhtmltopdf (best quality, 1:1 with browser Ctrl+P)
-    $wkPath = self::findWkhtmltopdf();
-    if ($wkPath) {
-        return self::renderWithWkhtmltopdf($wkPath, $html);
-    }
-
-    // 2. Try Chromium headless
-    $chromePath = self::findChromium();
-    if ($chromePath) {
-        return self::renderWithChromium($chromePath, $html);
-    }
-
-    // 3. Try mPDF (PHP library, limited CSS)
-    if (class_exists('\\Mpdf\\Mpdf')) {
-        return self::renderWithMpdf($html);
-    }
-
-    // 4. Fallback: save as HTML
-    return self::saveAsHtml($html);
+try {
+    PluginMypluginPdfengine::renderToFile($html, $pdfPath, [
+        'format'        => 'A4',
+        'orientation'   => 'P',
+        'margin_top'    => 10,   // mm of the final page
+        'margin_bottom' => 10,
+        'margin_left'   => 8,
+        'margin_right'  => 8,
+        'zoom'          => PluginMypluginPdfengine::ZOOM_WKHTMLTOPDF, // layouts made for wkhtmltopdf
+        'title'         => 'OT - 123',
+    ]);
+} catch (RuntimeException) {
+    // The engine has logged why. Keep the plugin's last resort (the OT is
+    // kept as an HTML document) and tell the user in general terms.
 }
 ```
 
-### Shell Command Safety
+### Rules
 
-```php
-$cmd = sprintf(
-    '%s --quiet --page-size A4 --encoding utf-8 %s %s 2>&1',
-    escapeshellarg($binaryPath),
-    escapeshellarg($inputHtmlPath),
-    escapeshellarg($outputPdfPath)
-);
-exec($cmd, $output, $exitCode);
-```
+- `lib/mpdf/` is copied as is (its `README.md` and `VERSIONS` say what it holds) and
+  rebuilt only by `tools/mpdf/build-lib.sh`; every plugin of the family carries the same
+  version. Never `composer require` mPDF: Composer's autoloader is prepended and would put
+  a second psr/log in front of GLPI's. The engine registers its own autoloader, appended,
+  for mPDF's namespaces only.
+- The engine throws `RuntimeException` with a generic message; the details go to the
+  plugin log. Never show `$e->getMessage()` to the user.
+- The engine fetches nothing: remote URLs (`<img>`, `<link>`, `@import`, CSS `url()`) are
+  refused, and local files are read only from the directories passed in `allowed_dirs`
+  (none by default). Embed images as `data:` URIs, or pass the plugin's own directory.
+- Exclude `lib/` from php-cs-fixer, stylelint and the like; PHPStan / Psalm scan it for its
+  classes and never analyse it.
+
+### mPDF and printable HTML (lessons of the wkhtmltopdf migration)
+
+- wkhtmltopdf printed everything at about 77 % of the CSS sizes; documents designed for it
+  pass `'zoom' => ZOOM_WKHTMLTOPDF` to keep their text size and page count.
+- mPDF ignores `body` margin / padding / max-width: add a body padding (scaled by the
+  zoom) to the page margins.
+- Table cells do not inherit `line-height` from `body`: set `th, td { line-height: ... }`.
+- `@page` rules and `width:auto` on tables are handled by the engine (`normalizeHtml()`);
+  the page size and margins come from the options.
+- Column widths must add up to 100 % at most: mPDF shrinks the text of a whole table that
+  does not fit, where a browser takes the excess from the last column.
+- A word wider than its column (a long serial number) also makes mPDF shrink the table:
+  `table { overflow: wrap; }`, a value browsers ignore, makes it break the word instead.
+- Long tables: a browser rounds a small font's line box up to whole pixels (8px DejaVu Sans
+  gives 10px rows), mPDF does not, so a list of lines that just needed a second page fits
+  on one. An explicit `line-height` in px on those rows (what the browser already used)
+  keeps the page breaks where they were.
+- Table-based layout only: no flexbox, no CSS grid.
 
 ### Temp File Handling
 
-```php
-$tmpDir = GLPI_TMP_DIR;
-$htmlPath = $tmpDir . '/protocol_' . uniqid() . '.html';
-file_put_contents($htmlPath, $html);
-// ... generate PDF ...
-@unlink($htmlPath);  // Always clean up
-```
-
-### mPDF Adaptation
-
-mPDF has limited CSS support. Adapt HTML before passing:
-
-```php
-private static function adaptForMpdf(string $html): string {
-    // mPDF doesn't support Segoe UI
-    $html = str_replace("'Segoe UI'", "'DejaVu Sans'", $html);
-    // mPDF handles max-width differently
-    $html = str_replace('max-width: 800px;', '', $html);
-    return $html;
-}
-```
-
-### Design Rules for Printable HTML
-
-- Use **table-based layout** only (no flexbox, no CSS grid) — mPDF can't render them.
-- Use **inline styles** — external CSS classes don't carry into PDF rendering.
-- Embed images as **base64 data URLs** — PDF engines can't fetch external URLs.
-- Include `@page { size: A4; margin: 15mm 20mm; }` in `<style>` block.
+Write to `GLPI_TMP_DIR`, delete what failed, and never delete a file you are about to
+return: until 2.14.2 the OT's fallback returned the path of an HTML file it had already
+deleted, so no document was saved at all.
 
 ---
 
@@ -2000,7 +1997,8 @@ Every code change must satisfy:
 | jQuery / npm imports | GLPI plugins use vanilla JS; GLPI's own jQuery is internal |
 | `composer require` in plugin directory | GLPI has no Composer autoload for plugins |
 | `$DB->query()` with string concatenation | SQL injection risk; use `$DB->request()` with arrays |
-| Flexbox/CSS Grid in printable HTML | mPDF fallback can't render them — use tables |
+| Flexbox/CSS Grid in printable HTML | mPDF (the PDF engine) can't render them — use tables |
+| Running wkhtmltopdf / Chromium with `exec()` for PDFs | Gone from Ubuntu 26.04 (Chromium: snap only); use the bundled engine (section 22) |
 | `Html::submit('<i class="..."></i>')` | Shows raw HTML text to user — use plain text labels |
 | `'field_fkey' => 'col'` in search options | Silently ignored — search breaks. Use `'linkfield'` |
 | Twig templates in plugins | Fragile, undocumented for plugins, breaks between GLPI versions |
