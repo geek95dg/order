@@ -185,6 +185,13 @@ class PluginOrderPdfengine
         }
         self::registerAutoloader();
 
+        // The PDF's title: the caller's, else the document's own <title>.
+        // Set explicitly because the second pass of a zoomed render builds
+        // a new document that never sees the HTML's <title>.
+        if (empty($options['title']) && preg_match('#<title\b[^>]*>(.*?)</title>#is', $html, $m)) {
+            $options['title'] = trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+
         $zoom = min(1.0, max(0.3, (float) ($options['zoom'] ?? 1.0)));
         try {
             $bytes = self::renderPages($html, $options, $zoom);
@@ -218,7 +225,25 @@ class PluginOrderPdfengine
     {
         $mpdf = new \Mpdf\Mpdf(self::buildConfig($options, $zoom), self::buildContainer($options));
         self::setMetadata($mpdf, $options);
-        $mpdf->WriteHTML(self::normalizeHtml($html));
+
+        // mPDF refuses a document longer than pcre.backtrack_limit (PHP's
+        // default: 1 000 000 bytes) rather than let one of its regular
+        // expressions give up half-way. A report of a few thousand table
+        // rows is longer than that (assetsmovement: 1.7 MB for 5000
+        // changes), so the limit is raised to twice the document's length
+        // (headroom for mPDF's own expressions) for this call only, and
+        // restored for the rest of the request.
+        $previous = ini_get('pcre.backtrack_limit');
+        $needed   = 2 * strlen($html);
+        $raised   = is_string($previous) && (int) $previous < $needed
+            && ini_set('pcre.backtrack_limit', (string) $needed) !== false;
+        try {
+            $mpdf->WriteHTML(self::normalizeHtml($html));
+        } finally {
+            if ($raised) {
+                ini_set('pcre.backtrack_limit', $previous);
+            }
+        }
         return $mpdf->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }
 
