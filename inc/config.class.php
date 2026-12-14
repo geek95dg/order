@@ -507,6 +507,26 @@ class PluginOrderConfig extends CommonDBTM
         echo "</td>";
         echo "</tr>";
 
+        // The OT's PDF engine ships with the plugin (lib/mpdf): there is
+        // nothing to set, only whether this server's PHP can run it.
+        echo "<tr><th colspan='2'>" . __s("OT documents", "order") . "</th></tr>";
+        echo "<tr class='tab_bg_1' align='center'>";
+        echo "<td>" . __s("PDF engine", "order") . "</td>";
+        echo "<td>";
+        if (PluginOrderPdfengine::isAvailable()) {
+            echo sprintf(
+                __s("mPDF %s, bundled with the plugin: ready", "order"),
+                // VERSIONS spells the release "v8.3.2".
+                htmlescape(ltrim(PluginOrderPdfengine::version(), 'v')),
+            );
+        } else {
+            echo "<span class='text-danger'>"
+               . __s("The bundled mPDF cannot run: the PHP extensions gd and mbstring or the plugin's lib/mpdf directory are missing. OT documents are saved as HTML files.", "order")
+               . "</span>";
+        }
+        echo "</td>";
+        echo "</tr>";
+
         echo "<tr class='tab_bg_1' align='center'>";
         echo "<td colspan='2' align='center'>";
         echo "<input type='submit' name='update' value=\"" . _sx("button", "Post") . "\" class='btn btn-primary' >";

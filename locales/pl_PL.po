@@ -1224,3 +1224,23 @@ msgstr "Źródło numeru seryjnego na dokumencie"
 #: inc/ot.class.php
 msgid "Items without a value in the chosen field fall back to their serial number"
 msgstr "Pozycje bez wartości w wybranym polu użyją numeru seryjnego"
+
+#: inc/ot.class.php
+msgid "The PDF could not be produced, so the OT document was saved as an HTML file. The reason is in the order.log file of GLPI."
+msgstr "Nie udało się utworzyć pliku PDF, więc dokument OT zapisano jako plik HTML. Przyczyna jest w pliku order.log GLPI."
+
+#: inc/config.class.php
+msgid "OT documents"
+msgstr "Dokumenty OT"
+
+#: inc/config.class.php
+msgid "PDF engine"
+msgstr "Silnik PDF"
+
+#: inc/config.class.php
+msgid "mPDF %s, bundled with the plugin: ready"
+msgstr "mPDF %s, dołączony do wtyczki: gotowy"
+
+#: inc/config.class.php
+msgid "The bundled mPDF cannot run: the PHP extensions gd and mbstring or the plugin's lib/mpdf directory are missing. OT documents are saved as HTML files."
+msgstr "Dołączony mPDF nie może działać: brakuje rozszerzeń PHP gd i mbstring lub katalogu lib/mpdf wtyczki. Dokumenty OT są zapisywane jako pliki HTML."

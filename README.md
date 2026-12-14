@@ -17,7 +17,7 @@ This plugin allows you to manage order management within GLPIi:
 - Order management (with approval workflow)
 - Budgets management
 - GLPI 11+ user-defined custom assets support as product references
-- OT (fixed assets protocol) PDF generation from orders
+- OT (fixed assets protocol) PDF generation from orders, with a PDF engine bundled in the plugin (no external program)
 
 ## Documentation
 
@@ -37,6 +37,12 @@ The GLPI Network services are available through our [Partner's Network](http://w
 Obtain a personalized service experience, associated with benefits and opportunities.
 
 ## Changelog
+
+### 2.15.0
+
+**Improvements**
+
+- **OT PDFs without an external program**: OT documents are rendered by the copy of mPDF 8.3.2 the plugin carries in `lib/mpdf/`, replacing the wkhtmltopdf → Chromium → mPDF → HTML chain of 2.13.0. Nothing has to be installed on the server and no program is started; the documents keep the page set-up and text size they had with wkhtmltopdf. Should the engine fail, the OT is kept as an HTML document (the user is told, the reason is in `order.log`) - before, a failing PDF program left the order without any OT document. The plugin setup page shows the engine's version and whether it can run. See `CHANGELOG.md`.
 
 ### 2.13.1
 

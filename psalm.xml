@@ -12,6 +12,12 @@
         <file name="setup.php" />
     </projectFiles>
 
+    <!-- The bundled PDF engine: scanned for its classes, never analysed
+         (third-party code, lib/mpdf/README.md). -->
+    <extraFiles>
+        <directory name="lib/mpdf" />
+    </extraFiles>
+
     <issueHandlers>
         <!--
             Too many false positives.

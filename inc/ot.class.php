@@ -252,7 +252,7 @@ class PluginOrderOt
             : ($order->fields['num_order'] ?: $order_id);
         $base_name = 'OT_' . preg_replace('/[^a-zA-Z0-9_\-]/', '_', (string) $num_order);
 
-        $pdf_path = $this->generatePdf($html, $base_name);
+        $pdf_path = $this->generatePdf($html, $base_name, 'OT - ' . $num_order);
         if ($pdf_path === false) {
             return false;
         }
@@ -260,6 +260,16 @@ class PluginOrderOt
         $is_pdf  = str_ends_with($pdf_path, '.pdf');
         $ext     = $is_pdf ? 'pdf' : 'html';
         $mime    = $is_pdf ? 'application/pdf' : 'text/html';
+
+        if (!$is_pdf) {
+            // The order still gets its OT, only not as a PDF; say so, without
+            // the engine's details (they are in order.log).
+            Session::addMessageAfterRedirect(
+                __s("The PDF could not be produced, so the OT document was saved as an HTML file. The reason is in the order.log file of GLPI.", "order"),
+                true,
+                WARNING,
+            );
+        }
 
         $doc_id = $this->saveAsDocument($order, $pdf_path, $base_name . '.' . $ext, $mime);
 
@@ -719,6 +729,20 @@ class PluginOrderOt
 
         $th_style = "border:1px solid #000;padding:3px;text-align:center;font-weight:bold;font-size:7px;background:#f0f0f0;";
 
+        // Three details are there for the PDF engine (mPDF); a browser shows
+        // the document exactly as before:
+        //  - The item table's column widths add up to 100 %. Its last column
+        //    was given 10 % (104 % in all): wkhtmltopdf took the excess from
+        //    that column, which therefore always printed at 6 %, while mPDF
+        //    shrinks the text of a whole table that does not fit.
+        //  - "overflow: wrap" (a value browsers ignore) lets mPDF break a word
+        //    wider than its column, such as a long serial or order number,
+        //    instead of shrinking the text of the whole table.
+        //  - The rows of the two item tables (class ot-items) get the line
+        //    height a browser gives 8px / 7px DejaVu Sans, where mPDF's own is
+        //    about 4 % lower: the rows keep their height, and an OT keeps its
+        //    page count (without it, an OT whose lines just needed a second
+        //    page came out on one).
         $html = <<<HTML
 <!DOCTYPE html>
 <html>
@@ -728,8 +752,10 @@ class PluginOrderOt
 <style>
     @page { size: A4 portrait; margin: 10mm 8mm; }
     body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 9px; margin: 0; padding: 0; }
-    table { border-collapse: collapse; width: 100%; }
+    table { border-collapse: collapse; width: 100%; overflow: wrap; }
     td, th { font-size: 8px; }
+    .ot-items td { line-height: 10px; }
+    .ot-items th { line-height: 9px; }
 </style>
 </head>
 <body>
@@ -763,7 +789,7 @@ class PluginOrderOt
 
 <br>
 
-<table>
+<table class="ot-items">
     <thead>
         <tr>
             <th style="{$th_style}width:4%;">Poz</th>
@@ -776,7 +802,7 @@ class PluginOrderOt
             <th style="{$th_style}width:9%;">Cost<br>Center</th>
             <th style="{$th_style}width:8%;">Order</th>
             <th style="{$th_style}width:10%;">Data w&#322;&#261;cz. do u&#380;ytku /<br>Datum Inbetriebnahme</th>
-            <th style="{$th_style}width:10%;">Data zdep. w magazynie /<br>Datum ins Lager</th>
+            <th style="{$th_style}width:6%;">Data zdep. w magazynie /<br>Datum ins Lager</th>
         </tr>
     </thead>
     <tbody>
@@ -812,7 +838,7 @@ class PluginOrderOt
     </tr>
 </table>
 
-<table>
+<table class="ot-items">
     <thead>
         <tr>
             <th style="{$th_style}width:4%;">Poz</th>
@@ -863,112 +889,54 @@ HTML;
 
 
     /**
-     * Generate PDF from HTML using fallback chain: wkhtmltopdf -> Chromium -> mPDF -> HTML file.
+     * Render the OT to PDF with the plugin's bundled mPDF engine.
+     *
+     * The page set-up is the one the wkhtmltopdf command line had (A4
+     * portrait, margins 10 mm top and bottom, 8 mm left and right), and so is
+     * the scale: the layout was made for wkhtmltopdf, which printed it at
+     * about 77 % of its CSS sizes, so the engine zooms the same way and the
+     * document keeps its text size and its page count.
+     *
+     * When mPDF fails, the OT is kept as an HTML file, as it was before 2.15.0
+     * when no PDF program was installed: the order still gets its document,
+     * and the reason is in order.log.
      *
      * @param string $html      Full HTML document
      * @param string $base_name Base filename (without extension)
-     * @return string|false Path to generated file, or false on failure
+     * @param string $title     PDF title (document properties)
+     * @return string|false Path to the generated .pdf (or the .html fallback),
+     *                      false when not even the HTML file could be written
      */
-    public function generatePdf(string $html, string $base_name)
+    public function generatePdf(string $html, string $base_name, string $title = '')
     {
-        $tmp_dir   = GLPI_TMP_DIR;
-        $html_path = $tmp_dir . '/' . $base_name . '_' . uniqid() . '.html';
-        $pdf_path  = $tmp_dir . '/' . $base_name . '_' . uniqid() . '.pdf';
+        $path = GLPI_TMP_DIR . '/' . $base_name . '_' . uniqid();
 
-        file_put_contents($html_path, $html);
-
-        // 1. Try wkhtmltopdf
-        $wk_path = $this->findBinary('wkhtmltopdf');
-        if ($wk_path) {
-            $cmd = sprintf(
-                '%s --quiet --page-size A4 --orientation Portrait --encoding utf-8 --margin-top 10 --margin-bottom 10 --margin-left 8 --margin-right 8 %s %s 2>&1',
-                escapeshellarg($wk_path),
-                escapeshellarg($html_path),
-                escapeshellarg($pdf_path),
-            );
-            exec($cmd, $output, $exit_code);
-            @unlink($html_path);
-            if ($exit_code === 0 && file_exists($pdf_path)) {
-                return $pdf_path;
-            }
+        try {
+            PluginOrderPdfengine::renderToFile($html, $path . '.pdf', [
+                'format'        => 'A4',
+                'orientation'   => 'P',
+                'margin_top'    => 10,
+                'margin_bottom' => 10,
+                'margin_left'   => 8,
+                'margin_right'  => 8,
+                'zoom'          => PluginOrderPdfengine::ZOOM_WKHTMLTOPDF,
+                'title'         => $title,
+            ]);
+            return $path . '.pdf';
+        } catch (RuntimeException) {
+            // The engine has logged why; a partly written PDF must not be
+            // mistaken for the document.
+            @unlink($path . '.pdf');
+            PluginOrderPdfengine::log('WARNING', 'OT kept as HTML: the PDF engine failed', ['file' => $base_name]);
         }
 
-        // 2. Try Chromium headless
-        $chrome_path = $this->findBinary('chromium-browser') ?: $this->findBinary('chromium') ?: $this->findBinary('google-chrome');
-        if ($chrome_path) {
-            $cmd = sprintf(
-                '%s --headless --disable-gpu --no-sandbox --print-to-pdf=%s --no-pdf-header-footer file://%s 2>&1',
-                escapeshellarg($chrome_path),
-                escapeshellarg($pdf_path),
-                escapeshellarg($html_path),
-            );
-            exec($cmd, $output, $exit_code);
-            @unlink($html_path);
-            if ($exit_code === 0 && file_exists($pdf_path)) {
-                return $pdf_path;
-            }
+        if (@file_put_contents($path . '.html', $html) !== strlen($html)) {
+            PluginOrderPdfengine::log('ERROR', 'OT: cannot write the HTML file', ['file' => $base_name]);
+            @unlink($path . '.html');
+            return false;
         }
 
-        // 3. Try mPDF
-        if (class_exists('\\Mpdf\\Mpdf')) {
-            try {
-                $mpdf = new \Mpdf\Mpdf([
-                    'mode'          => 'utf-8',
-                    'format'        => 'A4',
-                    'margin_left'   => 8,
-                    'margin_right'  => 8,
-                    'margin_top'    => 10,
-                    'margin_bottom' => 10,
-                    'tempDir'       => $tmp_dir,
-                ]);
-                // Adapt for mPDF limitations
-                $adapted_html = str_replace("'DejaVu Sans'", "'dejavusans'", $html);
-                $mpdf->WriteHTML($adapted_html);
-                $mpdf->Output($pdf_path, \Mpdf\Output\Destination::FILE);
-                @unlink($html_path);
-                if (file_exists($pdf_path)) {
-                    return $pdf_path;
-                }
-            } catch (\Throwable $e) {
-                // mPDF failed, continue to fallback
-            }
-        }
-
-        // 4. Fallback: save as HTML
-        @unlink($pdf_path);
-        // Return the HTML file path directly
-        return $html_path;
-    }
-
-
-    /**
-     * Find a binary in common system paths.
-     *
-     * @param string $name Binary name
-     * @return string|null Full path if found, null otherwise
-     */
-    private function findBinary(string $name): ?string
-    {
-        $search_paths = [
-            '/usr/bin/',
-            '/usr/local/bin/',
-            '/snap/bin/',
-        ];
-
-        foreach ($search_paths as $dir) {
-            $path = $dir . $name;
-            if (is_executable($path)) {
-                return $path;
-            }
-        }
-
-        // Try `which` as last resort
-        $result = trim((string) shell_exec('which ' . escapeshellarg($name) . ' 2>/dev/null'));
-        if ($result && is_executable($result)) {
-            return $result;
-        }
-
-        return null;
+        return $path . '.html';
     }
 
 
