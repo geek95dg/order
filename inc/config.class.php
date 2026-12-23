@@ -1273,9 +1273,6 @@ class PluginOrderConfig extends CommonDBTM
             $migration->addField($table, "generated_otherserial", "varchar(255) default NULL");
             $migration->addField($table, "default_asset_entities_id", sprintf("int %s NOT NULL default '0'", $default_key_sign));
             $migration->addField($table, "default_asset_states_id", sprintf("int %s NOT NULL default '0'", $default_key_sign));
-            $migration->addField($table, "generated_title", "varchar(255) default NULL");
-            $migration->addField($table, "generated_content", "text");
-            $migration->addField($table, "default_ticketcategories_id", sprintf("int %s NOT NULL default '0'", $default_key_sign));
             $migration->addField($table, "use_supplier_satisfaction", "tinyint NOT NULL default '0'");
             $migration->addField($table, "generate_order_pdf", "tinyint NOT NULL default '0'");
             $migration->addField($table, "use_supplier_informations", "tinyint NOT NULL default '1'");
@@ -1285,13 +1282,6 @@ class PluginOrderConfig extends CommonDBTM
             $migration->addField($table, "groups_id_author", sprintf("int %s NOT NULL default '0'", $default_key_sign));
             $migration->addField($table, "groups_id_recipient", sprintf("int %s NOT NULL default '0'", $default_key_sign));
             $migration->addField($table, "users_id_recipient", sprintf("int %s NOT NULL default '0'", $default_key_sign));
-
-            $migration->changeField(
-                $table,
-                "default_ticketcategories_id",
-                "default_itilcategories_id",
-                sprintf("int %s NOT NULL default '0'", $default_key_sign),
-            );
 
             //1.9.0
             $migration->addField($table, "add_location", "TINYINT NOT NULL DEFAULT '0'");
@@ -1303,8 +1293,10 @@ class PluginOrderConfig extends CommonDBTM
             $migration->addField($table, "tickettemplates_id_delivery", sprintf("int %s NOT NULL default '0'", $default_key_sign));
             $migration->migrationOneTable($table);
 
+            // Columns of a former ticket generation, under both names the last one had.
             $migration->dropField($table, "generated_title");
             $migration->dropField($table, "generated_content");
+            $migration->dropField($table, "default_ticketcategories_id");
             $migration->dropField($table, "default_itilcategories_id");
 
             $migration->addField($table, "hide_inactive_budgets", "bool");

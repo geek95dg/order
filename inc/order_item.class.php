@@ -2100,6 +2100,10 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             $migration->migrationOneTable($table);
 
             //1.4.0
+            // The lines take over the VAT of their order only when the column is
+            // new: since then every line has a VAT of its own, which this copy
+            // would overwrite on each update of the plugin.
+            $migrate_vat = !$DB->fieldExists($table, "plugin_order_ordertaxes_id");
             $migration->addField(
                 $table,
                 "plugin_order_ordertaxes_id",
@@ -2108,17 +2112,21 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             $migration->migrationOneTable($table);
 
             /* Migrate VAT */
-            foreach ($DB->request(['FROM' => 'glpi_plugin_order_orders']) as $data) {
-                $migration->addPostQuery(
-                    $DB->buildUpdate(
-                        'glpi_plugin_order_orders_items',
-                        ['plugin_order_ordertaxes_id' => $data['plugin_order_ordertaxes_id']],
-                        ['plugin_order_orders_id' => $data['id']],
-                    ),
-                );
+            if ($migrate_vat) {
+                foreach ($DB->request(['FROM' => 'glpi_plugin_order_orders']) as $data) {
+                    $migration->addPostQuery(
+                        $DB->buildUpdate(
+                            'glpi_plugin_order_orders_items',
+                            ['plugin_order_ordertaxes_id' => $data['plugin_order_ordertaxes_id']],
+                            ['plugin_order_orders_id' => $data['id']],
+                        ),
+                    );
+                }
             }
 
             //1.5.0
+            // Same for the entity: a line can be transferred on its own.
+            $forward_entity = !$DB->fieldExists($table, "entities_id") || !$DB->fieldExists($table, "is_recursive");
             $migration->addField($table, "entities_id", sprintf("INT %s NOT NULL DEFAULT '0'", $default_key_sign));
             $migration->addField($table, "is_recursive", "TINYINT NOT NULL DEFAULT '0'");
             $migration->addField($table, "plugin_order_bills_id", sprintf("INT %s NOT NULL DEFAULT '0'", $default_key_sign));
@@ -2175,7 +2183,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
                     'goi.plugin_order_orders_id' => new QueryExpression(DBmysql::quoteName('go.id')),
                 ],
             ];
-            foreach ($DB->request($query) as $data) {
+            foreach ($forward_entity ? $DB->request($query) : [] as $data) {
                 $migration->addPostQuery(
                     $DB->buildUpdate(
                         $table,
