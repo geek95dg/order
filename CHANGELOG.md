@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [UNRELEASED]
 
+### Security
+
+- `front/ot.form.php` served any GLPI document by its number to anyone who can view orders. It now serves only documents attached to an order the user can view; everything else answers 404 (2.14.3)
+
 ### Added
 
 - Orders list: default sort by creation date, newest first

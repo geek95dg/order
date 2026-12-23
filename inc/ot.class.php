@@ -28,6 +28,8 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Exception\Http\NotFoundHttpException;
+
 /**
  * Generates OT (fixed assets protocol) PDF documents from order data.
  */
@@ -1046,21 +1048,58 @@ HTML;
 
 
     /**
+     * May the current user download this document through the plugin?
+     *
+     * Only a document attached to an order the user can view (right on orders
+     * and access to the order's entity). The document id comes from the URL, so
+     * without this any file stored in GLPI could be fetched by its number.
+     *
+     * @param int $doc_id GLPI Document ID
+     */
+    public static function canDownloadDocument(int $doc_id): bool
+    {
+        /** @var DBmysql $DB */
+        global $DB;
+
+        $links = $DB->request([
+            'SELECT' => 'items_id',
+            'FROM'   => Document_Item::getTable(),
+            'WHERE'  => [
+                'documents_id' => $doc_id,
+                'itemtype'     => PluginOrderOrder::class,
+            ],
+        ]);
+
+        foreach ($links as $link) {
+            $order = new PluginOrderOrder();
+            if ($order->can((int) $link['items_id'], READ)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    /**
      * Stream a document file as a download response.
      *
      * @param int $doc_id GLPI Document ID
      * @return void
+     * @throws NotFoundHttpException when the document is not one of the orders
+     *                               the user can view (404 rather than 403, so
+     *                               the answer does not tell which ids exist)
      */
     public static function downloadDocument(int $doc_id): void
     {
         $doc = new Document();
-        if (!$doc->getFromDB($doc_id)) {
-            return;
+        if (!self::canDownloadDocument($doc_id) || !$doc->getFromDB($doc_id)) {
+            throw new NotFoundHttpException();
         }
 
         $filepath = GLPI_DOC_DIR . '/' . $doc->fields['filepath'];
         if (!file_exists($filepath)) {
-            return;
+            throw new NotFoundHttpException();
         }
 
         $filename = $doc->fields['filename'];
