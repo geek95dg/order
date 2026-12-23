@@ -1,0 +1,65 @@
+# GLPI 12 gate: the plugin of this branch must take over the data of the
+# GLPI 11 line (main) after a core upgrade 11.0.4 -> 12.0.x, and install on
+# an empty GLPI 12. The same script runs locally: tools/glpi12/upgrade-path.sh
+name: GLPI 12
+
+on:
+  push:
+    branches: [glpi-12]
+  pull_request:
+    branches: [glpi-12]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glpi12-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FROM_VERSION: '11.0.4'   # the GLPI 11 the data comes from
+  TO_VERSION: '12.0.3'
+  GLPI_CACHE: ${{ github.workspace }}/.glpi-cache
+
+jobs:
+  upgrade:
+    name: Upgrade 11.0.4 → 12.0.3
+    runs-on: ubuntu-24.04   # PHP 8.3 from apt; GLPI 12 needs at least 8.3
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the GLPI 11 line
+        run: git fetch --depth=1 origin main:refs/remotes/origin/main
+
+      - name: PHP and the extensions GLPI requires
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq php8.3-cli php8.3-mysql php8.3-xml php8.3-mbstring \
+            php8.3-curl php8.3-gd php8.3-intl php8.3-bcmath php8.3-zip php8.3-bz2 php8.3-ldap
+          sudo update-alternatives --set php /usr/bin/php8.3
+
+      - name: Cache the GLPI release tarballs
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.GLPI_CACHE }}
+          key: glpi-${{ env.FROM_VERSION }}-${{ env.TO_VERSION }}
+
+      - name: Lint every PHP file
+        run: git ls-files -z '*.php' | xargs -0 -n1 -P4 php -l > /dev/null
+
+      - name: Upgrade path and clean install
+        env:
+          DB_USER: root
+          DB_PASS: root
+        run: tools/glpi12/upgrade-path.sh
