@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [2.14.3.12] - 2026-12-23
+
+The GLPI 12 line: version 2.14.3 for GLPI 12.0 and later (PHP 8.3 or newer). GLPI 11 stays on
+2.14.3 (branch `main`). The plugin does the same as on GLPI 11 and takes the database over as it
+is: update GLPI, replace the plugin folder, run `php bin/console plugin:resume_execution`, then
+update and enable the plugin in *Setup > Plugins*.
+
+### Changed
+
+- GLPI 12 only: typed core properties; no CSRF token fields, no `inc/includes.php`, no `getEntitiesRestrictRequest()`; the signature image is returned to the kernel
+- OT documents and the e-mail header image: file name, path and type are written to the document after it was created, because GLPI 12 removes them from the input of `Document::add()`
+- References list: an empty type or model stays empty; GLPI 12 would show the id `0`
+- Orders list: the core actions to add or remove a group, new in GLPI 12, are not offered; an order has one group and the action would fail
+- "Late orders" mail: the empty order it is raised with gets its columns first; GLPI 12 would log a warning
+- `front/ordertype.php` and `front/othertype.form.php` are served by GLPI's own dropdown controllers, like the other dropdowns
+- `tools/glpi12/`: upgrade test GLPI 11.0.4 -> 12.0.3 with data in every table (`upgrade-path.sh`), run by the *GLPI 12* workflow
+
+### Fixed
+
+- Updating the plugin no longer overwrites the VAT of existing order lines with the VAT of their order, nor their entity
+- Every second update of the plugin removed a column of the configuration table that the update before had added
+
 ## [UNRELEASED]
 
 ### Security

@@ -16,8 +16,17 @@ This plugin allows you to manage order management within GLPIi:
 - Products references management
 - Order management (with approval workflow)
 - Budgets management
-- GLPI 11+ user-defined custom assets support as product references
+- User-defined custom assets as product references
 - OT (fixed assets protocol) PDF generation from orders
+
+## Requirements
+
+| Plugin | GLPI | PHP | Branch |
+|---|---|---|---|
+| 2.14.3.12 | 12.0 or later | 8.3 or later | `glpi-12` |
+| 2.14.3 | 11.0 | 8.2 or later | `main` |
+
+Moving to GLPI 12: update GLPI, replace the plugin folder by this version, run `php bin/console plugin:resume_execution`, then press *Update* and *Enable* in *Setup > Plugins*. Orders, bills, settings and rights are kept.
 
 ## Documentation
 
@@ -37,6 +46,10 @@ The GLPI Network services are available through our [Partner's Network](http://w
 Obtain a personalized service experience, associated with benefits and opportunities.
 
 ## Changelog
+
+### 2.14.3.12
+
+GLPI 12 version of 2.14.3, see [CHANGELOG.md](./CHANGELOG.md).
 
 ### 2.13.1
 

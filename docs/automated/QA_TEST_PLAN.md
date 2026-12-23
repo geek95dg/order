@@ -1,12 +1,23 @@
-# Order Plugin v2.14.2 - QA Test Plan
+# Order Plugin v2.14.3.12 - QA Test Plan
 
 ## Prerequisites
 
-- GLPI 11.0.x instance with the Order plugin v2.14.2 installed
+- GLPI 12.0.x instance (PHP 8.3 or later) with the Order plugin v2.14.3.12 installed
 - At least one user-defined custom asset type created in **Setup > Asset Definitions** (e.g. "Laptop", "Mobile Phone"), with the **Orderable capacity enabled** on its definition and profile rights granted for the asset (upgrades grant the capacity automatically to definitions that existed before)
 - At least one Supplier configured
 - At least one Budget configured
 - Super-Admin access for testing
+
+---
+
+## GLPI 12 - upgrade test
+
+`tools/glpi12/upgrade-path.sh` installs GLPI 11.0.4 with plugin 2.14.3, fills every plugin table
+(`order.seed.php`), updates GLPI to 12.0.3 and the plugin to this version, compares all tables, works
+with the data (`order.verify.php`: searches, forms, tabs, an order from draft to OT document, automatic
+actions, rights, HTTP requests) and opens every page. It also installs and uninstalls the plugin on an
+empty GLPI 12. `order.verify.php` passes on GLPI 11.0.4 with the GLPI 11 line of the plugin too: what it
+checks is what both lines do.
 
 ---
 
@@ -43,8 +54,8 @@ run-once Orderable-capacity seed granted the capacity to the pre-existing asset 
 
 | # | Test | Steps | Expected Result | Pass |
 |---|------|-------|-----------------|------|
-| 1.1 | Fresh install | Upload plugin to `plugins/order/`, go to Setup > Plugins, click Install then Enable | Plugin installs without errors, status shows "Enabled", version shows 2.13.1 | [ ] |
-| 1.2 | Upgrade from 2.12.4 | Replace plugin files, go to Setup > Plugins, click Update then Enable | Plugin updates without errors, no data loss, version shows 2.13.1 | [ ] |
+| 1.1 | Fresh install | Upload plugin to `plugins/order/`, go to Setup > Plugins, click Install then Enable | Plugin installs without errors, status shows "Enabled", version shows 2.14.3.12 | [ ] |
+| 1.2 | Upgrade from 2.14.3 (GLPI 11) | Replace plugin files, go to Setup > Plugins, click Update then Enable | Plugin updates without errors, no data loss, version shows 2.14.3.12 | [ ] |
 | 1.3 | Plugin page loads | Navigate to Management > Orders | Orders list loads without errors | [ ] |
 
 ---
