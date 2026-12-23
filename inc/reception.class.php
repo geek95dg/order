@@ -32,15 +32,15 @@
 
 class PluginOrderReception extends CommonDBChild
 {
-    public static $rightname          = 'plugin_order_order';
+    public static string $rightname          = 'plugin_order_order';
 
-    public $dohistory                 = true;
+    public bool $dohistory                 = true;
 
-    public static $itemtype           = 'PluginOrderOrder';
+    public static string $itemtype           = 'PluginOrderOrder';
 
-    public static $items_id           = 'plugin_order_orders_id';
+    public static string $items_id           = 'plugin_order_orders_id';
 
-    public static $checkParentRights  = self::DONT_CHECK_ITEM_RIGHTS;
+    public static int $checkParentRights  = self::DONT_CHECK_ITEM_RIGHTS;
 
 
     public static function getTable($classname = null)

@@ -41,17 +41,17 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
 {
     use Clonable;
 
-    public static $rightname         = 'plugin_order_order';
+    public static string $rightname         = 'plugin_order_order';
 
     public $is_template              = true;
 
-    public $dohistory                = true;
+    public bool $dohistory                = true;
 
     protected $usenotepadrights      = true;
 
-    protected $usenotepad            = true;
+    protected bool $usenotepad            = true;
 
-    public static $forward_entity_to = [
+    public static array $forward_entity_to = [
         "PluginOrderOrder_Item",
         "PluginOrderOrder_Supplier",
         "PluginOrderSurveySupplier",

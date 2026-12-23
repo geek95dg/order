@@ -32,12 +32,12 @@ use Glpi\Asset\AssetDefinitionManager;
 
 use function Safe\define;
 
-define('PLUGIN_ORDER_VERSION', '2.14.3');
+define('PLUGIN_ORDER_VERSION', '2.14.3.12');
 
 // Minimal GLPI version, inclusive
-define("PLUGIN_ORDER_MIN_GLPI", "11.0.0");
+define("PLUGIN_ORDER_MIN_GLPI", "12.0.0");
 // Maximum GLPI version, exclusive
-define("PLUGIN_ORDER_MAX_GLPI", "11.0.99");
+define("PLUGIN_ORDER_MAX_GLPI", "12.99.99");
 
 if (!defined('PLUGIN_ORDER_DIR')) {
     define("PLUGIN_ORDER_DIR", Plugin::getPhpDir('order'));
@@ -97,7 +97,6 @@ function plugin_init_order()
     global $PLUGIN_HOOKS, $CFG_GLPI, $ORDER_TYPES;
 
     Plugin::registerClass('PluginOrderProfile');
-    $PLUGIN_HOOKS['csrf_compliant']['order'] = true;
 
     // Mail clients fetch the configured header image without a GLPI session,
     // so that one endpoint is exempt from the authentication firewall.
@@ -251,6 +250,9 @@ function plugin_version_order()
             'glpi' => [
                 'min' => PLUGIN_ORDER_MIN_GLPI,
                 'max' => PLUGIN_ORDER_MAX_GLPI,
+            ],
+            'php'  => [
+                'min' => '8.3',
             ],
         ],
     ];

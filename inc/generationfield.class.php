@@ -38,7 +38,7 @@
  */
 class PluginOrderGenerationField extends CommonDBTM
 {
-    public static $rightname = 'config';
+    public static string $rightname = 'config';
 
     /**
      * Columns that never make sense as manual generation inputs: identifiers,

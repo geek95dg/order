@@ -32,7 +32,7 @@
 
 class PluginOrderConfig extends CommonDBTM
 {
-    public static $rightname = 'config';
+    public static string $rightname = 'config';
 
     /** Header image location, relative to GLPI's files directory. */
     private const MAIL_HEADER_SUBDIR = '_plugins/order/mailheader';
