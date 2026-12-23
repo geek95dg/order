@@ -567,7 +567,6 @@ class PluginOrderConfig extends CommonDBTM
                 echo "<td class='center'>";
                 echo "<form method='post' action='" . $target . "' style='display:inline;'>";
                 echo Html::hidden('id', ['value' => $row['id']]);
-                echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken()]);
                 echo "<input type='submit' name='purge' value=\"" . _sx('button', 'Delete permanently') . "\" class='btn btn-sm btn-outline-danger'>";
                 Html::closeForm();
                 echo "</td></tr>";
@@ -576,7 +575,6 @@ class PluginOrderConfig extends CommonDBTM
 
         echo "<tr class='tab_bg_1'><td colspan='3'>";
         echo "<form method='post' action='" . $target . "' class='d-flex align-items-center justify-content-center' style='gap:10px;flex-wrap:wrap;'>";
-        echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken()]);
         echo "<label>" . __s("Item type", "order") . "&nbsp;";
         echo "<select name='itemtype' id='generation_field_itemtype' class='form-select' style='display:inline-block;width:auto;'>";
         echo "<option value=''>-----</option>";
@@ -1043,14 +1041,34 @@ class PluginOrderConfig extends CommonDBTM
         $size = @getimagesize($path);
         $id   = $document->add([
             'name'         => __s("Message header", "order"),
-            'filename'     => basename($path),
-            'filepath'     => $filepath,
-            'mime'         => $size !== false ? $size['mime'] : 'image/png',
             'entities_id'  => 0,
             'is_recursive' => 1,
         ]);
+        if (!$id) {
+            return null;
+        }
 
-        return $id ? (int) $id : null;
+        self::setDocumentFile($document, $filepath, $size !== false ? $size['mime'] : 'image/png');
+
+        return (int) $id;
+    }
+
+
+    /**
+     * Point a Document just created at a file this plugin keeps in GLPI_DOC_DIR.
+     *
+     * GLPI 12 removes filename, filepath and mime from the input of
+     * Document::add(): there they only come from an upload. The file must stay
+     * where it is, so its columns are written to the new row directly.
+     *
+     * @param string $filepath Relative to GLPI_DOC_DIR, never taken from a request
+     */
+    public static function setDocumentFile(Document $document, string $filepath, string $mime): void
+    {
+        $document->fields['filename'] = basename($filepath);
+        $document->fields['filepath'] = $filepath;
+        $document->fields['mime']     = $mime;
+        $document->updateInDB(['filename', 'filepath', 'mime']);
     }
 
 

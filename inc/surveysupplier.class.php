@@ -175,8 +175,6 @@ class PluginOrderSurveySupplier extends CommonDBChild
         $survey       = new self();
         $survey_table = $survey->getTable();
 
-        getEntitiesRestrictRequest(" AND ", "orders", "entities_id", '', true);
-
         $criteria = [
             'SELECT' => [
                 'orders.id',

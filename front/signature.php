@@ -77,4 +77,4 @@ if (empty($sign) || !@is_file($filename)) {
     throw new NotFoundHttpException();
 }
 
-Toolbox::getFileAsResponse($filename, $sign)->send();
+return Toolbox::getFileAsResponse($filename, $sign);

@@ -2860,6 +2860,10 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
 
         $forbidden = parent::getForbiddenStandardMassiveAction();
         $forbidden[] = 'update';
+        // Offered by GLPI 12 for every assignable type, but made for types that keep
+        // a list of groups: an order has one, and the action would crash on it.
+        $forbidden[] = 'associate_group';
+        $forbidden[] = 'dissociate_group';
         return $forbidden;
     }
 

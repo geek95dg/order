@@ -42,8 +42,6 @@
 $USEDBREPLICATE = 1;
 $DBCONNECTION_REQUIRED = 0; // Really a big SQL request
 
-include(__DIR__ . "/../../../../inc/includes.php");
-
 $report = new PluginReportsAutoReport(__s("deliveryinfos_report_title", "order"));
 new PluginReportsDateIntervalCriteria($report, 'order_date', __s("Date of order", "order"));
 new PluginReportsDateIntervalCriteria($report, 'deliverydate', __s("Delivery date"));
@@ -74,10 +72,16 @@ if ($report->criteriasValidated()) {
         new PluginReportsColumnInteger('total', __s("Orders total", "order")),
         new PluginReportsColumnInteger('late', __s("Late orders total", "order")),
     ]);
+
+    // The reports plugin takes the request as one SQL string: the entities of
+    // the session (integers) are written into it.
+    $entities_restrict = " WHERE ( `glpi_plugin_order_orders`.`entities_id` IN ("
+        . implode(', ', array_map('intval', $_SESSION['glpiactiveentities'])) . ") ) ";
+
     //TODO : ne pas chercher dans la poublelles
 
     $query_total = "SELECT count(*) FROM `glpi_plugin_order_orders`";
-    $query_total .= getEntitiesRestrictRequest(" WHERE", "glpi_plugin_order_orders");
+    $query_total .= $entities_restrict;
     $query_total .= $report->addSqlCriteriasRestriction();
     $query_total .= "AND `glpi_plugin_order_orders`.`suppliers_id`=`suppliers`.`id`";
     $query_late = $query_total . " AND `is_late`='1' AND `is_deleted`='0' AND `is_template`='0'";
@@ -88,7 +92,7 @@ if ($report->criteriasValidated()) {
 
     $query = "SELECT DISTINCT `suppliers_id`, ({$query_total}) AS `total`, ({$query_late}) AS `late`
             FROM `glpi_plugin_order_orders` {$supplier}";
-    $query .= getEntitiesRestrictRequest(" WHERE", "glpi_plugin_order_orders");
+    $query .= $entities_restrict;
     $query .= $report->addSqlCriteriasRestriction();
     $report->setGroupBy("suppliers_id");
     $report->setSqlRequest($query);

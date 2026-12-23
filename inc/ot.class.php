@@ -1023,9 +1023,6 @@ HTML;
         $doc = new Document();
         $doc_id = $doc->add([
             'name'          => $filename,
-            'filename'      => $filename,
-            'filepath'      => $relative_path,
-            'mime'          => $mime,
             'entities_id'   => $order->fields['entities_id'],
             'is_recursive'  => $order->fields['is_recursive'] ?? 0,
         ]);
@@ -1033,6 +1030,8 @@ HTML;
         if (!$doc_id) {
             return false;
         }
+
+        PluginOrderConfig::setDocumentFile($doc, $relative_path, $mime);
 
         // Link document to the order
         $doc_item = new Document_Item();

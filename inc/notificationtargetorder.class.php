@@ -614,6 +614,13 @@ class PluginOrderNotificationTargetOrder extends NotificationTarget
 
     public function addSpecificTargets($data, $options)
     {
+        // The mail about late orders covers several orders and is raised with an empty
+        // one. GLPI 12 reads the author's column without checking that it is there:
+        // give the empty order its columns, as GLPI 11 did on the first recipient.
+        if ($this->obj instanceof CommonDBTM && $this->obj->fields === []) {
+            $this->obj->getEmpty();
+        }
+
         switch ($data['items_id']) {
             case self::AUTHOR:
                 $this->addUserByField("users_id");

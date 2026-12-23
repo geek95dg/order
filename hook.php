@@ -169,7 +169,9 @@ function plugin_order_getDatabaseRelations()
                 "glpi_plugin_order_orders" => "plugin_order_orderpayments_id",
             ],
             "glpi_plugin_order_ordertaxes" => [
-                "glpi_plugin_order_orders" => ["plugin_order_ordertaxes_id", "plugin_order_ordertaxes_ecotax_id"],
+                // GLPI skips plugin_order_ordertaxes_ecotax_id, with a warning: it only
+                // accepts names of the form "<foreign key>_<suffix>".
+                "glpi_plugin_order_orders" => "plugin_order_ordertaxes_id",
                 "glpi_plugin_order_orders_items" => "plugin_order_ordertaxes_id",
             ],
             "glpi_plugin_order_ordertypes" => [
@@ -304,10 +306,12 @@ function plugin_order_giveItem($type, $ID, $data, $num)
         case "glpi_plugin_order_references.types_id":
             $type_class = PluginOrderReference::getTypeClassForItemtype($itemtype);
             if ($type_class !== null) {
-                return Dropdown::getDropdownName(
+                $name = Dropdown::getDropdownName(
                     getTableForItemType($type_class),
                     $itemnum,
                 );
+                // Never an empty string: GLPI 12 would print the raw id, 0, instead
+                return $name !== "" ? $name : " ";
             } else {
                 return " ";
             }
@@ -315,10 +319,11 @@ function plugin_order_giveItem($type, $ID, $data, $num)
         case "glpi_plugin_order_references.models_id":
             $model_class = PluginOrderReference::getModelClassForItemtype($itemtype);
             if ($model_class !== null) {
-                return Dropdown::getDropdownName(
+                $name = Dropdown::getDropdownName(
                     getTableForItemType($model_class),
                     $itemnum,
                 );
+                return $name !== "" ? $name : " ";
             } else {
                 return " ";
             }

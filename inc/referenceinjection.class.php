@@ -30,6 +30,11 @@
 
 use Glpi\Exception\Http\NotFoundHttpException;
 
+// The interface comes with the optional "datainjection" plugin.
+if (!interface_exists('PluginDatainjectionInjectionInterface')) {
+    require_once __DIR__ . '/../stubs/PluginDatainjectionInjectionInterface.php';
+}
+
 /**
  * -------------------------------------------------------------------------
  * Order plugin for GLPI
