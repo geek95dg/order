@@ -1289,7 +1289,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         // Render the table using the template
         // Prepare edit data for JavaScript
         $edit_data = [];
-        if ($canedit && !empty($entries)) {
+        if ($canedit && $entries !== []) {
             foreach ($entries as $entry) {
                 $edit_data[] = [
                     'id' => $entry['id'],

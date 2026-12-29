@@ -749,7 +749,6 @@ class PluginOrderReference extends CommonDBTM
 
         foreach ($types as $type) {
             $item = getItemForItemtype($type);
-            $label = '';
             if ($item !== false) {
                 $label = $item->getTypeName();
             } else {
