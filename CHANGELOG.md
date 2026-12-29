@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - The PDF engine never fetches a resource named in the document (no HTTP request, no local file read): text typed into an order cannot make the server request a URL or embed one of its files
 
+## [2.14.3] - 2026-12-23
+
+### Security
+
+- `front/ot.form.php` served any GLPI document by its number to anyone who can view orders. It now serves only documents attached to an order the user can view; everything else answers 404
+
 ## [2.14.2] - fork changes on top of upstream 2.12.9
 
 ### Added
