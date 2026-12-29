@@ -1,6 +1,34 @@
 <?php
 
 /**
+ * -------------------------------------------------------------------------
+ * Order plugin for GLPI
+ * -------------------------------------------------------------------------
+ *
+ * LICENSE
+ *
+ * This file is part of Order.
+ *
+ * Order is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Order is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Order. If not, see <http://www.gnu.org/licenses/>.
+ * -------------------------------------------------------------------------
+ * @copyright Copyright (C) 2009-2023 by Order plugin team.
+ * @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ * @link      https://github.com/pluginsGLPI/order
+ * -------------------------------------------------------------------------
+ */
+
+/**
  * Checks behind tools/glpi12/upgrade-path.sh. One sub-command per check:
  *
  *   snapshot <glpi> <out.json> "<keys>" "<table prefixes>"   dump the plugins' data
@@ -68,7 +96,7 @@ switch ($cmd) {
                     $rows[$id] = array_map(
                         static fn($v) => $v !== null && (strlen((string) $v) > 200 || !mb_check_encoding((string) $v, 'UTF-8'))
                             ? 'sha1:' . sha1((string) $v) : ($v === null ? null : (string) $v),
-                        $row
+                        $row,
                     );
                 }
                 $data['tables'][$table] = ['columns' => $cols, 'rows' => $rows];
@@ -162,6 +190,7 @@ switch ($cmd) {
         }
         fail($bad, "{$n} rows and settings compared, none lost");
 
+        // no break
     case 'active':
         $db  = db($args[0]);
         $bad = [];
@@ -173,6 +202,7 @@ switch ($cmd) {
         $mode === 'on' || $bad[] = "plugin execution mode is {$mode}";
         fail($bad, 'execution mode on');
 
+        // no break
     case 'classes':
         // PHP refuses a class whose property type or method signature differs
         // from the core's only when the class is loaded, and a fatal error
@@ -223,6 +253,7 @@ switch ($cmd) {
         }
         fail($bad, count($classes) . ' classes load');
 
+        // no break
     case 'crawl':
         [$glpi, $key, $base] = $args;
         $jar = tempnam(sys_get_temp_dir(), 'kit');
@@ -281,6 +312,7 @@ switch ($cmd) {
         unlink($jar);
         fail($bad, count($pages) . ' pages opened, ' . count($assets) . ' css/js files of the plugin loaded');
 
+        // no break
     case 'log':
         [$glpi, $keys] = $args;
         $bad = [];
@@ -303,6 +335,7 @@ switch ($cmd) {
         }
         fail(array_values($bad), 'clean');
 
+        // no break
     case 'gone':
         fail(tables(db($args[0]), $args[1]), 'no table left');
 }

@@ -56,7 +56,8 @@ jobs:
           key: glpi-${{ env.FROM_VERSION }}-${{ env.TO_VERSION }}
 
       - name: Lint every PHP file
-        run: git ls-files -z '*.php' | xargs -0 -n1 -P4 php -l > /dev/null
+        # vendor/ is third-party: odtphp ships an example (examples/form.php) that does not parse
+        run: git ls-files -z '*.php' ':!vendor' | xargs -0 -n1 -P4 php -l > /dev/null
 
       - name: Upgrade path and clean install
         env:

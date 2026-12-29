@@ -1,6 +1,34 @@
 <?php
 
 /**
+ * -------------------------------------------------------------------------
+ * Order plugin for GLPI
+ * -------------------------------------------------------------------------
+ *
+ * LICENSE
+ *
+ * This file is part of Order.
+ *
+ * Order is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Order is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Order. If not, see <http://www.gnu.org/licenses/>.
+ * -------------------------------------------------------------------------
+ * @copyright Copyright (C) 2009-2023 by Order plugin team.
+ * @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ * @link      https://github.com/pluginsGLPI/order
+ * -------------------------------------------------------------------------
+ */
+
+/**
  * Proves that the GLPI 12 line of the order plugin reads the data
  * order.seed.php left in a GLPI 11 database, and does with it what the
  * GLPI 11 line does.
@@ -281,7 +309,7 @@ ok(in_array('QA-OR 27 inch', $shown, true) && in_array('', $shown, true) && !in_
 // ═════════════════════════════════════════════════════════════════════════
 section('forms and tabs');
 // ═════════════════════════════════════════════════════════════════════════
-$tabs = static function (CommonGLPI $item, string $only = '') : array {
+$tabs = static function (CommonGLPI $item, string $only = ''): array {
     $html = [];
     foreach ($item->defineAllTabs(['id' => $item instanceof CommonDBTM ? $item->getID() : 0]) as $key => $label) {
         if ($key === 'no_all_tab' || (string) $key === '-1' || ($only !== '' && !str_starts_with($key, $only))) {
@@ -419,8 +447,11 @@ $res = massiveAction(PluginOrderLink::class, $tab_ids, PluginOrderLink::class, '
 same(2, $res['ok'], 'massive action: generation of custom assets', $res);
 $asset = getItemForItemtype($tablet);
 ok($asset->getFromDBByCrit(['serial' => 'SER-T-1']), 'custom asset exists');
-same(['991', $draft->fields['locations_id'], $ref_tab->fields['types_id'], $ref_tab->fields['models_id']], [$asset->fields['custom_imei'], $asset->fields['locations_id'], $asset->fields['assets_assettypes_id'], $asset->fields['assets_assetmodels_id']],
-    'IMEI, location, type and model of the custom asset');
+same(
+    ['991', $draft->fields['locations_id'], $ref_tab->fields['types_id'], $ref_tab->fields['models_id']],
+    [$asset->fields['custom_imei'], $asset->fields['locations_id'], $asset->fields['assets_assettypes_id'], $asset->fields['assets_assetmodels_id']],
+    'IMEI, location, type and model of the custom asset',
+);
 ok(($asset->fields['comment'] ?? '') !== 'not mapped', 'a field nobody mapped is not written');
 ok($asset->fields['states_id'] > 0, 'state of the configuration');
 same([$draft->fields['groups_id']], array_map('intval', (array) $asset->fields['groups_id']), 'group of the custom asset');
