@@ -28,6 +28,33 @@
  * -------------------------------------------------------------------------
  */
 
+use Mpdf\Config\FontVariables;
+use Mpdf\Container\SimpleContainer;
+use Mpdf\File\LocalContentLoaderInterface;
+use Mpdf\Http\ClientInterface;
+use Mpdf\Mpdf;
+use Mpdf\Output\Destination;
+use Mpdf\PageFormat;
+use Mpdf\PsrHttpMessageShim\Response;
+use Psr\Http\Message\RequestInterface;
+use Safe\Exceptions\FilesystemException;
+use Safe\Exceptions\InfoException;
+use Safe\Exceptions\JsonException;
+use Safe\Exceptions\PcreException;
+use setasign\Fpdi\PdfParser\StreamReader;
+
+use function Safe\file_get_contents;
+use function Safe\file_put_contents;
+use function Safe\ini_get;
+use function Safe\ini_set;
+use function Safe\json_encode;
+use function Safe\mkdir;
+use function Safe\preg_match;
+use function Safe\preg_replace;
+use function Safe\preg_replace_callback;
+use function Safe\realpath;
+use function Safe\spl_autoload_register;
+
 /**
  * PDF engine of the plugin: renders an HTML document to PDF with the mPDF
  * library the plugin carries in lib/mpdf/ (2.15.0).
@@ -102,6 +129,7 @@ class PluginOrderPdfengine
      * fall back to the default font instead of its kind.
      */
     private const EXTRA_SANS = ['segoeui', 'opensans', 'roboto', 'helveticaneue', 'systemui'];
+
     private const EXTRA_MONO = ['consolas', 'menlo', 'monaco', 'couriernew'];
 
     /**
@@ -130,10 +158,18 @@ class PluginOrderPdfengine
     /** Version of the bundled mPDF, for the configuration page and the logs. */
     public static function version(): string
     {
-        $versions = @file_get_contents(self::LIB_DIR . '/VERSIONS');
-        if (is_string($versions) && preg_match('/^mpdf\/mpdf (\S+)/m', $versions, $m)) {
+        try {
+            $versions = @file_get_contents(self::LIB_DIR . '/VERSIONS');
+        } catch (FilesystemException) {
+            // An incomplete copy of the library has no version to show; the
+            // configuration page still has to open.
+            return '';
+        }
+
+        if (preg_match('/^mpdf\/mpdf (\S+)/m', $versions, $m)) {
             return $m[1];
         }
+
         return '';
     }
 
@@ -158,16 +194,24 @@ class PluginOrderPdfengine
      *   allowed_dirs: absolute directories local images may be read from
      *   (default: none, images come as data: URIs)
      *
-     * @throws \RuntimeException when the library is missing or mPDF fails;
+     * @throws RuntimeException when the library is missing or mPDF fails;
      *         the caller decides what to fall back to. The details are in the
      *         plugin log, never in the exception message.
      */
     public static function renderToFile(string $html, string $pdfPath, array $options = []): void
     {
         $bytes = self::render($html, $options);
-        if (@file_put_contents($pdfPath, $bytes) !== strlen($bytes)) {
+        try {
+            $written = @file_put_contents($pdfPath, $bytes);
+        } catch (FilesystemException) {
+            // Not a RuntimeException, which is all the callers fall back on:
+            // reported below, like a file that was only partly written.
+            $written = false;
+        }
+
+        if ($written !== strlen($bytes)) {
             self::log('ERROR', 'PDF engine: cannot write the PDF file', ['path' => $pdfPath]);
-            throw new \RuntimeException('PDF engine: cannot write the PDF file');
+            throw new RuntimeException('PDF engine: cannot write the PDF file');
         }
     }
 
@@ -175,21 +219,29 @@ class PluginOrderPdfengine
      * Render a full HTML document to PDF and return the PDF bytes.
      *
      * @param array $options see renderToFile()
-     * @throws \RuntimeException see renderToFile()
+     * @throws RuntimeException see renderToFile()
      */
     public static function render(string $html, array $options = []): string
     {
         if (!self::isAvailable()) {
             self::log('ERROR', 'PDF engine: lib/mpdf is missing or PHP lacks gd/mbstring');
-            throw new \RuntimeException('PDF engine unavailable');
+            throw new RuntimeException('PDF engine unavailable');
         }
+
         self::registerAutoloader();
 
         // The PDF's title: the caller's, else the document's own <title>.
         // Set explicitly because the second pass of a zoomed render builds
         // a new document that never sees the HTML's <title>.
-        if (empty($options['title']) && preg_match('#<title\b[^>]*>(.*?)</title>#is', $html, $m)) {
-            $options['title'] = trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if (empty($options['title'])) {
+            try {
+                if (preg_match('#<title\b[^>]*>(.*?)</title>#is', $html, $m)) {
+                    $options['title'] = trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                }
+            } catch (PcreException) {
+                // A <title> too long for PCRE's limits: the PDF gets none,
+                // which is no reason to lose the document.
+            }
         }
 
         $zoom = min(1.0, max(0.3, (float) ($options['zoom'] ?? 1.0)));
@@ -198,20 +250,21 @@ class PluginOrderPdfengine
             if ($zoom < 1.0) {
                 $bytes = self::shrinkPages($bytes, $options);
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $throwable) {
             // mPDF's message may quote the document; it goes to the plugin
             // log only, the caller gets a generic exception.
             self::log('ERROR', 'PDF engine: mPDF failed', [
-                'error' => $e->getMessage(),
-                'class' => get_class($e),
+                'error' => $throwable->getMessage(),
+                'class' => $throwable::class,
             ]);
-            throw new \RuntimeException('PDF engine: rendering failed', 0, $e);
+            throw new RuntimeException('PDF engine: rendering failed', 0, $throwable);
         }
 
         if (!str_starts_with($bytes, '%PDF-')) {
             self::log('ERROR', 'PDF engine: mPDF returned no PDF');
-            throw new \RuntimeException('PDF engine: rendering failed');
+            throw new RuntimeException('PDF engine: rendering failed');
         }
+
         return $bytes;
     }
 
@@ -223,7 +276,7 @@ class PluginOrderPdfengine
      */
     private static function renderPages(string $html, array $options, float $zoom): string
     {
-        $mpdf = new \Mpdf\Mpdf(self::buildConfig($options, $zoom), self::buildContainer($options));
+        $mpdf = new Mpdf(self::buildConfig($options, $zoom), self::buildContainer($options));
         self::setMetadata($mpdf, $options);
 
         // mPDF refuses a document longer than pcre.backtrack_limit (PHP's
@@ -235,16 +288,27 @@ class PluginOrderPdfengine
         // restored for the rest of the request.
         $previous = ini_get('pcre.backtrack_limit');
         $needed   = 2 * strlen($html);
-        $raised   = is_string($previous) && (int) $previous < $needed
-            && ini_set('pcre.backtrack_limit', (string) $needed) !== false;
+        $raised   = false;
+        if ((int) $previous < $needed) {
+            try {
+                ini_set('pcre.backtrack_limit', (string) $needed);
+                $raised = true;
+            } catch (InfoException) {
+                // The server pins the limit (php_admin_value): mPDF still
+                // renders every document that fits in it.
+            }
+        }
+
         try {
             $mpdf->WriteHTML(self::normalizeHtml($html));
         } finally {
             if ($raised) {
+                // Not refused: the same setting was accepted a moment ago.
                 ini_set('pcre.backtrack_limit', $previous);
             }
         }
-        return $mpdf->Output('', \Mpdf\Output\Destination::STRING_RETURN);
+
+        return $mpdf->Output('', Destination::STRING_RETURN);
     }
 
     /**
@@ -256,15 +320,16 @@ class PluginOrderPdfengine
      */
     private static function shrinkPages(string $bytes, array $options): string
     {
-        $mpdf = new \Mpdf\Mpdf(self::buildConfig($options, 1.0), self::buildContainer($options));
+        $mpdf = new Mpdf(self::buildConfig($options, 1.0), self::buildContainer($options));
         self::setMetadata($mpdf, $options);
-        $count = $mpdf->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($bytes));
+        $count = $mpdf->setSourceFile(StreamReader::createByString($bytes));
         for ($page = 1; $page <= $count; $page++) {
             $template = $mpdf->importPage($page);
             $mpdf->AddPage();
             $mpdf->useTemplate($template, 0, 0, $mpdf->w, $mpdf->h);
         }
-        return $mpdf->Output('', \Mpdf\Output\Destination::STRING_RETURN);
+
+        return $mpdf->Output('', Destination::STRING_RETURN);
     }
 
     /**
@@ -279,29 +344,46 @@ class PluginOrderPdfengine
      *  - A table with an inline `width:auto` is laid out at zero width by
      *    mPDF (every character on its own line). auto is the CSS default
      *    anyway, so the declaration is dropped.
+     *
+     * A part PCRE gives up on (its limits, on a very long document) is left
+     * as it is: an odd layout is better than no PDF.
      */
     public static function normalizeHtml(string $html): string
     {
-        $html = preg_replace_callback(
+        $html = self::replaceOrKeep(
             '#(<style\b[^>]*>)(.*?)(</style>)#is',
             static fn(array $m): string => $m[1]
-                . (preg_replace('/@page\b[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/i', '', $m[2]) ?? $m[2])
+                . self::replaceOrKeep('/@page\b[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/i', static fn(): string => '', $m[2])
                 . $m[3],
             $html,
-        ) ?? $html;
+        );
 
-        return preg_replace_callback(
+        return self::replaceOrKeep(
             '/<table\b[^>]*>/i',
-            static fn(array $m): string => preg_replace(
+            static fn(array $m): string => self::replaceOrKeep(
                 '/(?<![-\w])width\s*:\s*auto\s*(;|(?=["\']))/i',
-                '',
+                static fn(): string => '',
                 $m[0],
-            ) ?? $m[0],
+            ),
             $html,
-        ) ?? $html;
+        );
     }
 
-    private static function setMetadata(\Mpdf\Mpdf $mpdf, array $options): void
+    /**
+     * preg_replace_callback() that answers the text unchanged when PCRE gives
+     * up on it. Each replacement of normalizeHtml() fails on its own, so one
+     * oversized style block does not undo the others.
+     */
+    private static function replaceOrKeep(string $pattern, callable $callback, string $text): string
+    {
+        try {
+            return preg_replace_callback($pattern, $callback, $text);
+        } catch (PcreException) {
+            return $text;
+        }
+    }
+
+    private static function setMetadata(Mpdf $mpdf, array $options): void
     {
         $mpdf->SetCreator('GLPI Order plugin');
         if (!empty($options['title'])) {
@@ -318,7 +400,7 @@ class PluginOrderPdfengine
     {
         $orientation = (($options['orientation'] ?? 'P') === 'L') ? 'L' : 'P';
         // Portrait width x height in mm; mPDF turns it for 'L'.
-        $points = \Mpdf\PageFormat::getSizeFromName((string) ($options['format'] ?? 'A4'));
+        $points = PageFormat::getSizeFromName((string) ($options['format'] ?? 'A4'));
         $mm     = 25.4 / 72;
 
         return [
@@ -362,7 +444,7 @@ class PluginOrderPdfengine
      */
     private static function fontKindLists(): array
     {
-        $defaults = (new \Mpdf\Config\FontVariables())->getDefaults();
+        $defaults = (new FontVariables())->getDefaults();
         $merge = static fn(string $first, array ...$lists): array
             => array_values(array_unique(array_merge([$first], ...$lists)));
 
@@ -378,57 +460,83 @@ class PluginOrderPdfengine
      * loader: no request ever leaves the server, and only files under the
      * allowed directories are read.
      */
-    private static function buildContainer(array $options): \Mpdf\Container\SimpleContainer
+    private static function buildContainer(array $options): SimpleContainer
     {
         $allowed = [];
         foreach ((array) ($options['allowed_dirs'] ?? []) as $dir) {
-            $real = realpath((string) $dir);
-            if ($real !== false && is_dir($real)) {
+            try {
+                $real = realpath((string) $dir);
+            } catch (FilesystemException) {
+                // A directory that does not exist allows nothing.
+                continue;
+            }
+
+            if (is_dir($real)) {
                 $allowed[] = rtrim($real, '/') . '/';
             }
         }
 
-        $httpClient = new class implements \Mpdf\Http\ClientInterface {
-            public function sendRequest(\Psr\Http\Message\RequestInterface $request)
+        $httpClient = new class implements ClientInterface {
+            public function sendRequest(RequestInterface $request)
             {
                 // Host only: a URL's query string may carry anything.
                 PluginOrderPdfengine::log('WARNING', 'PDF engine: remote resource refused', [
                     'host' => $request->getUri()->getHost(),
                 ]);
-                return new \Mpdf\PsrHttpMessageShim\Response(403);
+                return new Response(403);
             }
         };
 
         // mPDF's own data directory: on a refused or broken image mPDF asks
         // for its "no image" placeholder there. It is refused like the rest
         // (a missing image prints nothing, as in a browser), only not logged.
-        $ownData = (string) realpath(self::LIB_DIR . '/mpdf/data') . '/';
+        $ownData = self::LIB_DIR . '/mpdf/data/';
+        try {
+            $ownData = realpath($ownData) . '/';
+        } catch (FilesystemException) {
+            // An incomplete copy of the library: mPDF will not start either,
+            // and its message, which names the missing file, is the one the
+            // log should have.
+        }
 
-        $localLoader = new class ($allowed, $ownData) implements \Mpdf\File\LocalContentLoaderInterface {
+        $localLoader = new class ($allowed, $ownData) implements LocalContentLoaderInterface {
             /** @param string[] $allowed real paths ending with "/" */
-            public function __construct(private array $allowed, private string $ownData) {}
+            public function __construct(private readonly array $allowed, private readonly string $ownData) {}
 
             public function load($path)
             {
-                $real = realpath(preg_replace('#^file://#i', '', (string) $path) ?? '');
+                try {
+                    $real = realpath(preg_replace('#^file://#i', '', (string) $path));
+                } catch (FilesystemException|PcreException) {
+                    // No such file: refused below like any other, so that a
+                    // broken path costs the image, not the document.
+                    $real = false;
+                }
+
                 if ($real !== false && is_file($real)) {
                     foreach ($this->allowed as $dir) {
                         if (str_starts_with($real, $dir)) {
-                            $data = file_get_contents($real);
-                            return $data === false ? null : $data;
+                            try {
+                                return file_get_contents($real);
+                            } catch (FilesystemException) {
+                                // Allowed but not readable: a missing image.
+                                return null;
+                            }
                         }
                     }
                 }
+
                 if ($real === false || !str_starts_with($real, $this->ownData)) {
                     PluginOrderPdfengine::log('WARNING', 'PDF engine: local file refused', [
                         'file' => basename((string) $path),
                     ]);
                 }
+
                 return null;
             }
         };
 
-        return new \Mpdf\Container\SimpleContainer([
+        return new SimpleContainer([
             'httpClient'         => $httpClient,
             'localContentLoader' => $localLoader,
         ]);
@@ -447,8 +555,14 @@ class PluginOrderPdfengine
     {
         $line = sprintf('[%s] %s', $level, $message);
         if ($context !== []) {
-            $line .= ' ' . json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            try {
+                $line .= ' ' . json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            } catch (JsonException) {
+                // The message alone is still worth its line; logging must
+                // never get in the way of the caller's fallback.
+            }
         }
+
         Toolbox::logInFile('order', $line . "\n");
     }
 
@@ -463,10 +577,20 @@ class PluginOrderPdfengine
         $base = defined('GLPI_TMP_DIR') ? GLPI_TMP_DIR : sys_get_temp_dir();
         $dir  = $base . '/order_mpdf'
             . (function_exists('posix_geteuid') ? '_' . posix_geteuid() : '');
-        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
-            self::log('ERROR', 'PDF engine: cannot create the temporary directory', ['dir' => $dir]);
-            throw new \RuntimeException('PDF engine: no temporary directory');
+        if (!is_dir($dir)) {
+            try {
+                @mkdir($dir, 0770, true);
+            } catch (FilesystemException) {
+                // Another request may have created it a moment ago: what
+                // counts is whether it is there now.
+            }
         }
+
+        if (!is_dir($dir)) {
+            self::log('ERROR', 'PDF engine: cannot create the temporary directory', ['dir' => $dir]);
+            throw new RuntimeException('PDF engine: no temporary directory');
+        }
+
         return $dir;
     }
 
@@ -481,6 +605,7 @@ class PluginOrderPdfengine
         if (self::$autoloaderRegistered) {
             return;
         }
+
         self::$autoloaderRegistered = true;
 
         $lib = self::LIB_DIR;
@@ -495,11 +620,12 @@ class PluginOrderPdfengine
 
         spl_autoload_register(static function (string $class) use ($prefixes): void {
             foreach ($prefixes as $prefix => $dir) {
-                if (strncmp($class, $prefix, strlen($prefix)) === 0) {
+                if (str_starts_with($class, $prefix)) {
                     $file = $dir . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
                     if (is_file($file)) {
                         require_once $file;
                     }
+
                     return;
                 }
             }
