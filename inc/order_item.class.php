@@ -125,7 +125,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             'id'            => 1,
             'table'         => self::getTable(),
             'field'         => 'price_ati',
-            'name'          => __s('Unit price tax free', 'order'),
+            'name'          => __s('Unit price ATI', 'order'),
             'datatype'      => 'decimal',
         ], [
             'id'            => 2,
@@ -137,7 +137,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             'id'            => 3,
             'table'         => self::getTable(),
             'field'         => 'price_taxfree',
-            'name'          => __s('Discount (%)', 'order'),
+            'name'          => __s('Unit price tax free', 'order'),
             'datatype'      => 'decimal',
         ], [
             'id'            => 4,
@@ -284,7 +284,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
                 if (!$type::canView()) {
                     unset($types[$key]);
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable) {
                 unset($types[$key]);
             }
         }
@@ -793,39 +793,39 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
                 'ORDER' => 'ref.name',
             ];
             return $DB->request($criteria);
-        } else {
-            $criteria = [
-                'SELECT' => [
-                    'item.id AS IDD',
-                    'ref.id',
-                    'ref.itemtype',
-                    'ref.manufacturers_id',
-                    'ref.name',
-                    'item.price_taxfree',
-                    'item.price_ati',
-                    'item.price_discounted',
-                    'item.discount',
-                    'item.plugin_order_ordertaxes_id',
-                    'item.plugin_order_analyticnatures_id',
-                ],
-                'FROM' => $table . ' AS item',
-                'INNER JOIN' => [
-                    $tableRef . ' AS ref' => [
-                        'ON' => [
-                            'item' => 'plugin_order_references_id',
-                            'ref' => 'id',
-                        ],
+        }
+
+        $criteria = [
+            'SELECT' => [
+                'item.id AS IDD',
+                'ref.id',
+                'ref.itemtype',
+                'ref.manufacturers_id',
+                'ref.name',
+                'item.price_taxfree',
+                'item.price_ati',
+                'item.price_discounted',
+                'item.discount',
+                'item.plugin_order_ordertaxes_id',
+                'item.plugin_order_analyticnatures_id',
+            ],
+            'FROM' => $table . ' AS item',
+            'INNER JOIN' => [
+                $tableRef . ' AS ref' => [
+                    'ON' => [
+                        'item' => 'plugin_order_references_id',
+                        'ref' => 'id',
                     ],
                 ],
-                'WHERE' => [
-                    'item.plugin_order_orders_id' => $ID,
-                    ['item.itemtype' => ['LIKE', 'PluginOrderReferenceFree']],
-                ],
-                'GROUPBY' => ['ref.id', 'item.price_taxfree', 'item.discount'],
-                'ORDER' => 'ref.name',
-            ];
-            return $DB->request($criteria);
-        }
+            ],
+            'WHERE' => [
+                'item.plugin_order_orders_id' => $ID,
+                ['item.itemtype' => ['LIKE', 'PluginOrderReferenceFree']],
+            ],
+            'GROUPBY' => ['ref.id', 'item.price_taxfree', 'item.discount'],
+            'ORDER' => 'ref.name',
+        ];
+        return $DB->request($criteria);
     }
 
 
@@ -923,7 +923,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         $canedit              = $order->can($plugin_order_orders_id, UPDATE)
                               && $order->canUpdateOrder();
         Session::initNavigateListItems(
-            $this->getType(),
+            static::class,
             __s("Order", "order") . " = " . $order->getName(),
         );
         foreach ($result_ref as $data_ref) {
@@ -986,7 +986,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         $columns = array_merge($columns, [
             'assets' => __s("Assets"),
             'manufacturer' => __s("Manufacturer"),
-            'reference' => __s("Reference"),
+            'reference' => __s("Product reference", "order"),
             'type' => __s("Type"),
             'model' => __s("Model"),
             'manufacturer_reference' => __s("Manufacturer reference", "order"),
@@ -1119,12 +1119,12 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             $columns['id_showed'] = __s("ID");
         }
 
-        $columns['reference'] = __s("Reference");
+        $columns['reference'] = __s("Product reference", "order");
         $columns['price_taxfree'] = __s("Unit price tax free", "order");
         $columns['vat'] = __s("VAT", "order");
         $columns['discount'] = __s("Discount (%)", "order");
         $columns['price_discounted'] = __s("Discounted price tax free", "order");
-        $columns['price_ati'] = __s("Price ATI", "order");
+        $columns['price_ati'] = __s("Unit price ATI", "order");
         $columns['status'] = __s("Status");
 
         // Prepare to collect entries
@@ -1209,7 +1209,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         $visible = filter_var($_GET[$countainer_name . 'visible'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
         foreach ($iterator as $data) {
-            Session::addToNavigateListItems($this->getType(), (int) $data['IDD']);
+            Session::addToNavigateListItems(static::class, (int) $data['IDD']);
 
             // Build entry for this row
             $entry = [];
@@ -1418,9 +1418,9 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         $iterator = $DB->request($criteria);
         if (count($iterator) > 0) {
             return $iterator->current();
-        } else {
-            return false;
         }
+
+        return false;
     }
 
 
@@ -1442,11 +1442,11 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
                     'items_id' => $ID,
                 ],
             );
-            if (!empty($result)) {
+            if ($result !== []) {
                 $link = array_shift($result);
                 $reference = new PluginOrderReference();
                 $reference->getFromDB($link['plugin_order_references_id']);
-                if (Session::haveRight('plugin_order_reference', READ)) {
+                if (Session::haveRight(PluginOrderReference::$rightname, READ)) {
                     $twig_option['reference_link'] = $reference->getLink();
                 }
 
@@ -1501,7 +1501,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         echo $order_order->getLink();
         echo "</td>";
 
-        echo "<td>" . __s("Reference") . ": </td>";
+        echo "<td>" . __s("Product reference", "order") . ": </td>";
         echo "<td>";
         if ($this->fields['itemtype'] == 'PluginOrderReferenceFree') {
             echo $order_reference->fields["name"];
@@ -1552,7 +1552,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         echo "</tr>";
 
         echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Price ATI", "order") . ": </td>";
+        echo "<td>" . __s("Unit price ATI", "order") . ": </td>";
         echo "<td>" . Html::formatNumber($this->fields['price_ati']) . "</td>";
 
         echo "<td>" . __s("Status") . ": </td>";
@@ -1743,7 +1743,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             echo "</a>";
             echo "</li></ul></th>";
             echo "<th>" . __s("Assets") . "</th>";
-            echo "<th>" . __s("Manufacturer") . "</th>";
+            echo "<th>" . __s("Entity") . "</th>";
             echo "<th>" . __s("Product reference", "order") . "</th>";
             echo "</tr>";
 
@@ -1771,7 +1771,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             echo "<table class='tab_cadre_fixe'>";
 
             echo "<th></th>";
-            echo "<th>" . __s("Reference") . "</th>";
+            echo "<th>" . __s("Product reference", "order") . "</th>";
             echo "<th>" . __s("Type") . "</th>";
             echo "<th>" . __s("Model") . "</th>";
             echo "<th>" . __s("Bill", "order") . "</th>";
@@ -2237,7 +2237,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         return countElementsInTable(
             'glpi_plugin_order_orders_items',
             [
-                'itemtype' => $item->getType(),
+                'itemtype' => $item::class,
                 'items_id' => $item->getID(),
             ],
         );
@@ -2289,7 +2289,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             }
         } elseif (
             is_subclass_of($item, CommonDBTM::class)
-            && in_array($item->getType(), PluginOrderOrder_Item::getClasses(true))
+            && in_array($item::class, PluginOrderOrder_Item::getClasses(true))
         ) {
             $order_item = new self();
             $order_item->showPluginFromItems($item::class, $item->fields['id']);

@@ -28,6 +28,11 @@
  * -------------------------------------------------------------------------
  */
 
+use Safe\Exceptions\JsonException;
+
+use function Safe\json_decode;
+use function Safe\preg_match;
+
 /**
  * Administrator-defined extra fields shown on the item generation form.
  *
@@ -44,7 +49,7 @@ class PluginOrderGenerationField extends CommonDBTM
      * Columns that never make sense as manual generation inputs: identifiers,
      * flags, foreign keys and the fields the form already carries.
      */
-    private const EXCLUDED_COLUMNS = [
+    private const array EXCLUDED_COLUMNS = [
         'id', 'entities_id', 'name', 'serial', 'otherserial', 'comment',
         'date_mod', 'date_creation', 'template_name', 'custom_fields',
         'ticket_tco', 'uuid', 'autoupdatesystems_id',
@@ -158,6 +163,7 @@ class PluginOrderGenerationField extends CommonDBTM
             ) {
                 continue;
             }
+
             $available[$column] = $labels[$column] ?? $column;
         }
 
@@ -167,6 +173,7 @@ class PluginOrderGenerationField extends CommonDBTM
                 if (!in_array($type_base, ['StringType', 'TextType', 'NumberType', 'DateType', 'DateTimeType', 'URLType'], true)) {
                     continue;
                 }
+
                 $available['custom_' . $custom['system_name']] = $custom['label'] !== ''
                     ? $custom['label']
                     : $custom['system_name'];
@@ -213,7 +220,13 @@ class PluginOrderGenerationField extends CommonDBTM
                 'WHERE' => ['is_active' => 1],
             ]) as $container
         ) {
-            $covered = json_decode((string) $container['itemtypes'], true);
+            try {
+                $covered = json_decode((string) $container['itemtypes'], true);
+            } catch (JsonException) {
+                // Without a readable list the container covers no itemtype
+                continue;
+            }
+
             if (!is_array($covered) || !in_array($itemtype, $covered, true)) {
                 continue;
             }
@@ -285,6 +298,7 @@ class PluginOrderGenerationField extends CommonDBTM
             if (str_starts_with($field, 'fields_')) {
                 continue;
             }
+
             $value = trim((string) ($posted[$field] ?? ''));
             if ($value !== '') {
                 $input[$field] = $value;
@@ -317,13 +331,16 @@ class PluginOrderGenerationField extends CommonDBTM
             if (!str_starts_with($field, 'fields_')) {
                 continue;
             }
+
             $value = trim((string) ($posted[$field] ?? ''));
             if ($value === '') {
                 continue;
             }
+
             if (preg_match('/^fields_(\d+)_(.+)$/', $field, $m) !== 1) {
                 continue;
             }
+
             $per_container[(int) $m[1]][$m[2]] = $value;
         }
 
@@ -334,7 +351,7 @@ class PluginOrderGenerationField extends CommonDBTM
             }
 
             $classname = PluginFieldsContainer::getClassname($itemtype, $container->fields['name']);
-            if (!class_exists($classname)) {
+            if (!is_a($classname, CommonDBTM::class, true)) {
                 continue;
             }
 
@@ -367,18 +384,22 @@ class PluginOrderGenerationField extends CommonDBTM
             if (!Plugin::isPluginActive('fields') || !class_exists('PluginFieldsContainer')) {
                 return '';
             }
+
             $container = new PluginFieldsContainer();
             if (!$container->getFromDB((int) $m[1])) {
                 return '';
             }
+
             $classname = PluginFieldsContainer::getClassname($asset::class, $container->fields['name']);
-            if (!class_exists($classname)) {
+            if (!is_a($classname, CommonDBTM::class, true)) {
                 return '';
             }
+
             $obj = new $classname();
             if (!$obj->getFromDBByCrit(['items_id' => $asset->getID()])) {
                 return '';
             }
+
             $value = $obj->fields[$m[2]] ?? '';
 
             return is_scalar($value) ? (string) $value : '';
@@ -395,7 +416,13 @@ class PluginOrderGenerationField extends CommonDBTM
         }
 
         $system_name = substr($field, strlen('custom_'));
-        $decoded = json_decode((string) ($asset->fields['custom_fields'] ?? ''), true) ?: [];
+        try {
+            $decoded = json_decode((string) ($asset->fields['custom_fields'] ?? ''), true) ?: [];
+        } catch (JsonException) {
+            // Also an empty column: no custom field of this asset was ever filled in
+            $decoded = [];
+        }
+
         foreach (self::getCustomFieldDefinitionsFor($asset::class) as $custom) {
             if ($custom['system_name'] === $system_name) {
                 $value = $decoded[$custom['id']] ?? '';

@@ -29,6 +29,21 @@
  */
 
 use Glpi\Exception\Http\NotFoundHttpException;
+use Mpdf\Mpdf;
+use Safe\Exceptions\ExecException;
+use Safe\Exceptions\FilesystemException;
+use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpFoundation\Response;
+
+use function Safe\copy;
+use function Safe\exec;
+use function Safe\file_get_contents;
+use function Safe\file_put_contents;
+use function Safe\mkdir;
+use function Safe\preg_replace;
+use function Safe\rename;
+use function Safe\shell_exec;
+use function Safe\unlink;
 
 /**
  * Generates OT (fixed assets protocol) PDF documents from order data.
@@ -80,6 +95,7 @@ class PluginOrderOt
         foreach (PluginOrderGenerationField::getAllMappings() as $mapping) {
             $sources[$mapping['field']] ??= $mapping['label'];
         }
+
         if ($sources !== []) {
             echo "<br><br>";
             echo "<label for='ot_serial_source'>" . __s("Serial number source on the document", "order") . ":&nbsp;</label>";
@@ -89,6 +105,7 @@ class PluginOrderOt
                 echo "<option value='" . htmlescape($field) . "'>"
                    . htmlescape(sprintf('%s (%s)', $label, $field)) . "</option>";
             }
+
             echo "</select>";
             echo "<br><span class='text-muted' style='font-size:0.85em;'>"
                . __s("Items without a value in the chosen field fall back to their serial number", "order")
@@ -336,7 +353,7 @@ class PluginOrderOt
         $order_id = $order->getID();
 
         if ($item_ids !== null) {
-            $item_ids = self::filterOrderItems($order_id, $item_ids);
+            $item_ids = $this->filterOrderItems($order_id, $item_ids);
             // A selection that no longer matches anything (rows deleted between
             // popup and submit, or nothing ticked) must never widen into "bill
             // the whole order".
@@ -357,6 +374,7 @@ class PluginOrderOt
                 'WHERE'  => ['id' => $item_ids],
             ])->current();
         }
+
         $value = (float) ($prices['priceHT'] ?? 0);
 
         $today = date('Y-m-d');
@@ -413,12 +431,12 @@ class PluginOrderOt
      * @return int[]|null null when the selection covers the whole order,
      *                    [] when nothing valid remains (the caller must abort)
      */
-    private static function filterOrderItems(int $order_id, array $item_ids): ?array
+    private function filterOrderItems(int $order_id, array $item_ids): ?array
     {
         /** @var DBmysql $DB */
         global $DB;
 
-        $item_ids = array_filter(array_map('intval', $item_ids));
+        $item_ids = array_filter(array_map(intval(...), $item_ids));
         if ($item_ids === []) {
             return [];
         }
@@ -576,9 +594,8 @@ class PluginOrderOt
     /**
      * Build the full HTML document matching the OT.xlsx template layout.
      *
-     * @param PluginOrderOrder $order          The order object (already loaded)
-     * @param string           $cost_center    Cost Center value
-     * @param string           $invoice_number Invoice number
+     * @param PluginOrderOrder $order  The order object (already loaded)
+     * @param array            $params Values from the sub-form, see self::extractParams()
      * @return string Complete HTML document
      */
     public function generateOtHtml(PluginOrderOrder $order, array $params): string
@@ -838,6 +855,7 @@ HTML;
             for ($c = 0; $c < 10; $c++) {
                 $html .= "<td style='border:1px solid #000;padding:3px;'>&nbsp;</td>";
             }
+
             $html .= "</tr>\n";
         }
 
@@ -877,7 +895,11 @@ HTML;
         $html_path = $tmp_dir . '/' . $base_name . '_' . uniqid() . '.html';
         $pdf_path  = $tmp_dir . '/' . $base_name . '_' . uniqid() . '.pdf';
 
-        file_put_contents($html_path, $html);
+        try {
+            file_put_contents($html_path, $html);
+        } catch (FilesystemException) {
+            // The programs below then fail on the missing file; mPDF does without it
+        }
 
         // 1. Try wkhtmltopdf
         $wk_path = $this->findBinary('wkhtmltopdf');
@@ -888,8 +910,14 @@ HTML;
                 escapeshellarg($html_path),
                 escapeshellarg($pdf_path),
             );
-            exec($cmd, $output, $exit_code);
-            @unlink($html_path);
+            try {
+                exec($cmd, $output, $exit_code);
+            } catch (ExecException) {
+                // Could not even be started: counts as a failed program
+                $exit_code = -1;
+            }
+
+            $this->deleteFile($html_path);
             if ($exit_code === 0 && file_exists($pdf_path)) {
                 return $pdf_path;
             }
@@ -904,8 +932,14 @@ HTML;
                 escapeshellarg($pdf_path),
                 escapeshellarg($html_path),
             );
-            exec($cmd, $output, $exit_code);
-            @unlink($html_path);
+            try {
+                exec($cmd, $output, $exit_code);
+            } catch (ExecException) {
+                // Could not even be started: counts as a failed program
+                $exit_code = -1;
+            }
+
+            $this->deleteFile($html_path);
             if ($exit_code === 0 && file_exists($pdf_path)) {
                 return $pdf_path;
             }
@@ -914,7 +948,7 @@ HTML;
         // 3. Try mPDF
         if (class_exists('\\Mpdf\\Mpdf')) {
             try {
-                $mpdf = new \Mpdf\Mpdf([
+                $mpdf = new Mpdf([
                     'mode'          => 'utf-8',
                     'format'        => 'A4',
                     'margin_left'   => 8,
@@ -926,18 +960,18 @@ HTML;
                 // Adapt for mPDF limitations
                 $adapted_html = str_replace("'DejaVu Sans'", "'dejavusans'", $html);
                 $mpdf->WriteHTML($adapted_html);
-                $mpdf->Output($pdf_path, \Mpdf\Output\Destination::FILE);
-                @unlink($html_path);
+                $mpdf->Output($pdf_path, 'F'); // F: write to a file
+                $this->deleteFile($html_path);
                 if (file_exists($pdf_path)) {
                     return $pdf_path;
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable) {
                 // mPDF failed, continue to fallback
             }
         }
 
         // 4. Fallback: save as HTML
-        @unlink($pdf_path);
+        $this->deleteFile($pdf_path);
         // Return the HTML file path directly
         return $html_path;
     }
@@ -965,12 +999,33 @@ HTML;
         }
 
         // Try `which` as last resort
-        $result = trim((string) shell_exec('which ' . escapeshellarg($name) . ' 2>/dev/null'));
+        try {
+            $result = trim((string) shell_exec('which ' . escapeshellarg($name) . ' 2>/dev/null'));
+        } catch (ExecException) {
+            // No shell to ask: the program counts as not installed
+            return null;
+        }
+
         if ($result && is_executable($result)) {
             return $result;
         }
 
         return null;
+    }
+
+
+    /**
+     * Delete a working file, which may not exist (any more).
+     *
+     * A leftover in the temporary folder is no reason to lose the document.
+     */
+    private function deleteFile(string $path): void
+    {
+        try {
+            @unlink($path);
+        } catch (FilesystemException) {
+            // Nothing left to do
+        }
     }
 
 
@@ -991,7 +1046,11 @@ HTML;
 
         // Move file to GLPI document storage
         $doc_dir = GLPI_DOC_DIR . '/_plugins/order/ot/';
-        @mkdir($doc_dir, 0755, true);
+        try {
+            @mkdir($doc_dir, 0755, true);
+        } catch (FilesystemException) {
+            // Usually it exists already; if it could not be created, the move below fails
+        }
 
         $dest_path = $doc_dir . $filename;
         // If the name is taken, keep suffixing until it is not: a bulk run with
@@ -1006,14 +1065,20 @@ HTML;
                 $dest_path = $doc_dir . $info['filename'] . '_' . $stamp . $suffix . '.' . $info['extension'];
                 $suffix    = '_' . ++$i;
             } while (file_exists($dest_path));
+
             $filename = basename($dest_path);
         }
 
-        if (!rename($filepath, $dest_path)) {
-            if (!copy($filepath, $dest_path)) {
+        try {
+            rename($filepath, $dest_path);
+        } catch (FilesystemException) {
+            try {
+                copy($filepath, $dest_path);
+            } catch (FilesystemException) {
                 return false;
             }
-            @unlink($filepath);
+
+            $this->deleteFile($filepath);
         }
 
         // Relative path from GLPI_DOC_DIR
@@ -1081,15 +1146,14 @@ HTML;
 
 
     /**
-     * Stream a document file as a download response.
+     * Build the download response for a document file.
      *
      * @param int $doc_id GLPI Document ID
-     * @return void
      * @throws NotFoundHttpException when the document is not one of the orders
      *                               the user can view (404 rather than 403, so
      *                               the answer does not tell which ids exist)
      */
-    public static function downloadDocument(int $doc_id): void
+    public static function downloadDocument(int $doc_id): Response
     {
         $doc = new Document();
         if (!self::canDownloadDocument($doc_id) || !$doc->getFromDB($doc_id)) {
@@ -1101,15 +1165,29 @@ HTML;
             throw new NotFoundHttpException();
         }
 
-        $filename = $doc->fields['filename'];
-        $mime     = $doc->fields['mime'] ?: 'application/octet-stream';
+        try {
+            $content = file_get_contents($filepath);
+        } catch (FilesystemException) {
+            // Why it cannot be read is in the PHP log
+            throw new NotFoundHttpException();
+        }
 
-        header('Content-Type: ' . $mime);
-        header('Content-Disposition: attachment; filename="' . addslashes($filename) . '"');
-        header('Content-Length: ' . filesize($filepath));
-        header('Cache-Control: private, max-age=0, must-revalidate');
-        header('Pragma: public');
+        // The name goes out twice: in UTF-8, and in plain ASCII for old clients.
+        // makeDisposition() throws on a slash in either and on "%" in the second.
+        $filename = str_replace(['/', '\\'], '_', (string) $doc->fields['filename']);
+        $fallback = preg_replace('/[^\x20-\x7e]|%/', '_', $filename);
 
-        readfile($filepath);
+        // PHP has announced its own values when the session was opened, and
+        // Symfony would add ours to them instead of replacing them.
+        header_remove('Cache-Control');
+        header_remove('Pragma');
+
+        return new Response($content, Response::HTTP_OK, [
+            'Content-Type'        => $doc->fields['mime'] ?: 'application/octet-stream',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $filename, $fallback),
+            'Content-Length'      => (string) strlen($content),
+            'Cache-Control'       => 'private, max-age=0, must-revalidate',
+            'Pragma'              => 'public',
+        ]);
     }
 }

@@ -76,7 +76,7 @@ if ($report->criteriasValidated()) {
     // The reports plugin takes the request as one SQL string: the entities of
     // the session (integers) are written into it.
     $entities_restrict = " WHERE ( `glpi_plugin_order_orders`.`entities_id` IN ("
-        . implode(', ', array_map('intval', $_SESSION['glpiactiveentities'])) . ") ) ";
+        . implode(', ', array_map(intval(...), $_SESSION['glpiactiveentities'])) . ") ) ";
 
     //TODO : ne pas chercher dans la poublelles
 

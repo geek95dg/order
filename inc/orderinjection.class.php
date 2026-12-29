@@ -80,7 +80,7 @@ class PluginOrderOrderInjection extends PluginOrderOrder implements PluginDatain
     public static function getTable($classname = null)
     {
 
-        $parenttype = get_parent_class();
+        $parenttype = parent::class;
         return $parenttype::getTable();
     }
 

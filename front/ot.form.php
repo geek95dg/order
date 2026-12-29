@@ -40,7 +40,6 @@ if (!PluginOrderOrder::canView()) {
 if (isset($_GET['download']) && isset($_GET['doc_id'])) {
     $doc_id = (int) $_GET['doc_id'];
     if ($doc_id > 0) {
-        PluginOrderOt::downloadDocument($doc_id);
-        exit;
+        return PluginOrderOt::downloadDocument($doc_id);
     }
 }

@@ -61,14 +61,14 @@ class PluginOrderReception extends CommonDBChild
 
     public function canUpdateItem(): bool
     {
-        return Session::haveRight('plugin_order_order', PluginOrderOrder::RIGHT_DELIVERY);
+        return Session::haveRight(PluginOrderOrder::$rightname, PluginOrderOrder::RIGHT_DELIVERY);
     }
 
 
     public function canViewItem(): bool
     {
-        return Session::haveRight('plugin_order_order', PluginOrderOrder::RIGHT_DELIVERY)
-         && Session::haveRight('plugin_order_order', READ);
+        return Session::haveRight(PluginOrderOrder::$rightname, PluginOrderOrder::RIGHT_DELIVERY)
+         && Session::haveRight(PluginOrderOrder::$rightname, READ);
     }
 
 
@@ -91,11 +91,7 @@ class PluginOrderReception extends CommonDBChild
 
         foreach ($result as $fields) {
             $this->fields = $fields;
-            if (is_array($this->fields) && count($this->fields)) {
-                return true;
-            } else {
-                return false;
-            }
+            return is_array($this->fields) && count($this->fields);
         }
 
         return false;
@@ -106,11 +102,7 @@ class PluginOrderReception extends CommonDBChild
     {
         $order_item = new PluginOrderOrder_Item();
         $order_item->getFromDB($detailID);
-        if ($order_item->fields["states_id"] == $states_id) {
-            return true;
-        } else {
-            return false;
-        }
+        return $order_item->fields["states_id"] == $states_id;
     }
 
 
@@ -200,7 +192,7 @@ class PluginOrderReception extends CommonDBChild
 
         echo "<tr class='tab_bg_1'>";
 
-        echo "<td>" . __s("Reference") . ": </td>";
+        echo "<td>" . __s("Product reference", "order") . ": </td>";
         echo "<td>";
         if ($this->fields['itemtype'] == 'PluginOrderReferenceFree') {
             echo $order_reference->fields["name"];
@@ -272,12 +264,12 @@ class PluginOrderReception extends CommonDBChild
 
         echo "<td>" . __s("Bill", "order") . "</td>";
         echo "<td>";
-        if (Session::haveRight("plugin_order_bill", UPDATE)) {
+        if (Session::haveRight(PluginOrderBill::$rightname, UPDATE)) {
             PluginOrderBill::Dropdown([
                 'name'  => "plugin_order_bills_id",
                 'value' => $this->fields["plugin_order_bills_id"],
             ]);
-        } elseif (Session::haveRight("plugin_order_bill", READ)) {
+        } elseif (Session::haveRight(PluginOrderBill::$rightname, READ)) {
             echo Dropdown::getDropdownName(
                 "glpi_plugin_order_bills",
                 $this->fields["plugin_order_bills_id"],
@@ -318,7 +310,7 @@ class PluginOrderReception extends CommonDBChild
         $order_order->getFromDB($orders_id);
 
         Session::initNavigateListItems(
-            $this->getType(),
+            static::class,
             __s("Order", "order") . " = " . $order_order->fields["name"],
         );
 
@@ -507,7 +499,7 @@ class PluginOrderReception extends CommonDBChild
                         'rand' => $rand,
                     ],
                 );
-                echo "&nbsp;<button type='button' class='btn btn-secondary btn-sm' onclick='selectNItems(\"mass" . self::class . sprintf("%d\", \"dropdown_nb_items_to_check_top_%d\")'>", $rand, $rand) . __s("Select") . "</button>";
+                echo "&nbsp;<button type='button' class='btn btn-secondary btn-sm' onclick='selectNItems(\"mass" . self::class . sprintf("%d\", \"dropdown_nb_items_to_check_top_%d\")'>", $rand, $rand) . __s("Select", "order") . "</button>";
                 echo "</span>";
             }
 
@@ -521,7 +513,7 @@ class PluginOrderReception extends CommonDBChild
                 echo "<th>" . __s("ID") . "</th>";
             }
 
-            echo "<th>" . __s("Reference") . "</th>";
+            echo "<th>" . __s("Product reference", "order") . "</th>";
             echo "<th>" . __s("Status") . "</th>";
             echo "<th>" . __s("Entity") . "</th>";
             echo "<th>" . __s("Delivery date") . "</th>";
@@ -531,7 +523,7 @@ class PluginOrderReception extends CommonDBChild
 
             foreach ($all_data as $data) {
                 $detailID = $data["IDD"];
-                Session::addToNavigateListItems($this->getType(), (int) $detailID);
+                Session::addToNavigateListItems(static::class, (int) $detailID);
                 echo "<tr class='tab_bg_2'>";
                 $status    = 1;
                 if ($typeRef != 'SoftwareLicense') {
@@ -562,7 +554,7 @@ class PluginOrderReception extends CommonDBChild
                 }
 
                 echo "<td align='center'>";
-                $link = Toolbox::getItemTypeFormURL($this->getType());
+                $link = Toolbox::getItemTypeFormURL(static::class);
                 if ($canedit && $data["states_id"] == PluginOrderOrder::ORDER_DEVICE_DELIVRED) {
                     echo '<a href="' . $link . "?id=" . $data["IDD"] . '">';
                 }
@@ -625,7 +617,7 @@ class PluginOrderReception extends CommonDBChild
                             'rand' => $rand,
                         ],
                     );
-                    echo "&nbsp;<button type='button' class='btn btn-secondary btn-sm' onclick='selectNItems(\"mass" . self::class . sprintf("%d\", \"dropdown_nb_items_to_check_bottom_%d\")'>", $rand, $rand) . __s("Select") . "</button>";
+                    echo "&nbsp;<button type='button' class='btn btn-secondary btn-sm' onclick='selectNItems(\"mass" . self::class . sprintf("%d\", \"dropdown_nb_items_to_check_bottom_%d\")'>", $rand, $rand) . __s("Select", "order") . "</button>";
                     echo "</span>";
                 }
 

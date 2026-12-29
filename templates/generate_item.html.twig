@@ -291,7 +291,8 @@
     </table>
 </div>
 
-<script type="text/javascript">
+{# Html::scriptBlock() prints the tag, so this script gets a CSP nonce as soon as GLPI has one. #}
+{% set generate_item_js %}
 	function plugin_order_adaptOnSelectedEntity(id, value) {
         // Make AJAX call
         $.ajax({
@@ -502,13 +503,8 @@
                     }
 
                     $(field).addClass('is-invalid');
-                    // Create field type label for the message
-                    let fieldTypeLabel = '';
-                    if (fieldType === 'name') fieldTypeLabel = "{{ __('name') }}";
-                    if (fieldType === 'serial') fieldTypeLabel = "{{ __('serial number') }}";
-
                     // Add error message after the input
-                    $(field).after('<div class="invalid-feedback"> {{ __("An asset with this value already exists") }} </div>');
+                    $(field).after('<div class="invalid-feedback"> {{ __("An asset with this value already exists", "order") }} </div>');
 
                     // Add required attribute for visual indication
                     $(field).attr('required', 'required');
@@ -531,4 +527,5 @@
             sendFieldUpdateToServer(this, 'serial');
         });
     });
-</script>
+{% endset %}
+{{ call('Html::scriptBlock', [generate_item_js])|raw }}

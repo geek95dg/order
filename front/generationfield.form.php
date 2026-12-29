@@ -29,7 +29,7 @@
  */
 
 Session::checkLoginUser();
-Session::checkRight('config', UPDATE);
+Session::checkRight(Config::$rightname, UPDATE);
 
 // The 'config' right only carries READ/UPDATE bits, so UPDATE - checked
 // above - is the whole gate; per-item CREATE/PURGE checks would always deny.

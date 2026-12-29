@@ -80,7 +80,7 @@ class PluginOrderReferenceInjection extends PluginOrderReference implements Plug
     public static function getTable($classname = null)
     {
 
-        $parenttype = get_parent_class();
+        $parenttype = parent::class;
         return $parenttype::getTable();
     }
 

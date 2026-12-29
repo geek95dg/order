@@ -50,7 +50,7 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
     {
         $ref = new PluginOrderReference();
         $ref->getFromDB($this->fields['plugin_order_references_id']);
-        return sprintf(__s('Supplier for the reference "%1$s"'), $ref->getName());
+        return sprintf(__s('Supplier for the reference "%1$s"', 'order'), $ref->getName());
     }
 
 
@@ -73,11 +73,7 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
         }
 
         $this->fields = $result->current();
-        if (is_array($this->fields) && count($this->fields)) {
-            return true;
-        } else {
-            return false;
-        }
+        return is_array($this->fields) && count($this->fields);
     }
 
     public function rawSearchOptions()
@@ -150,7 +146,9 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
     {
         if ($item::class === self::class) {
             return [1 => __s("Main")];
-        } elseif ($item instanceof PluginOrderReference) {
+        }
+
+        if ($item instanceof PluginOrderReference) {
             return self::createTabEntry(
                 __s("Supplier Detail", "order"),
                 0,
@@ -273,7 +271,7 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
 
         $target = Toolbox::getItemTypeFormURL(self::class);
         Session::initNavigateListItems(
-            $this->getType(),
+            static::class,
             __s("Product reference", "order") . " = " . $ref->fields["name"],
         );
 
@@ -299,7 +297,7 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
         echo "<tr><th colspan='5'>" . __s("Supplier Detail", "order") . "</th></tr>";
         echo "<tr><th>&nbsp;</th>";
         echo "<th>" . __s("Supplier") . "</th>";
-        echo "<th>" . __s("Product reference", "order") . "</th>";
+        echo "<th>" . __s("Manufacturer's product reference", "order") . "</th>";
         echo "<th>" . __s("Unit price tax free", "order") . "</th>";
         echo "</tr>";
 
@@ -308,7 +306,7 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
             echo Html::hidden('plugin_order_references_id', ['value' => $ID]);
 
             foreach ($result as $data) {
-                Session::addToNavigateListItems($this->getType(), (int) $data['id']);
+                Session::addToNavigateListItems(static::class, (int) $data['id']);
                 echo Html::hidden("item[" . $data["id"] . "]", ['value' => $ID]);
                 echo "<tr class='tab_bg_1 center'>";
                 echo "<td>";
@@ -332,7 +330,7 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
 
                 echo "</td>";
 
-                $link = Toolbox::getItemTypeFormURL($this->getType());
+                $link = Toolbox::getItemTypeFormURL(static::class);
                 echo "<td><a href='" . $link . "?id=" . $data["id"] . "&plugin_order_references_id=" . $ID . "'>"
                 . Dropdown::getDropdownName("glpi_suppliers", (int) $data["suppliers_id"]) . "</a></td>";
                 echo "<td>";
@@ -390,9 +388,9 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
         if (count($result) > 0) {
             $row = $result->current();
             return $row["reference_code"];
-        } else {
-            return 0;
         }
+
+        return 0;
     }
 
 
@@ -566,8 +564,8 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
             echo "<th>" . __s("Entity") . "</th>";
             echo "<th>" . __s("Manufacturer") . "</th>";
             echo "<th>" . __s("Product reference", "order") . "</th>";
-            echo "<th>" . __s("Reference") . "</th>";
-            echo "<th>" . __s("Product reference", "order") . "</th>";
+            echo "<th>" . __s("Item type") . "</th>";
+            echo "<th>" . __s("Manufacturer's product reference", "order") . "</th>";
             echo "<th>" . __s("Unit price tax free", "order") . "</th></tr>";
 
             foreach ($result_limited as $data) {

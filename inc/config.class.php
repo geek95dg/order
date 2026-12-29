@@ -28,14 +28,24 @@
  * -------------------------------------------------------------------------
  */
 
+use Safe\Exceptions\FilesystemException;
+use Safe\Exceptions\ImageException;
 
+use function Safe\filemtime;
+use function Safe\getimagesize;
+use function Safe\glob;
+use function Safe\mkdir;
+use function Safe\preg_split;
+use function Safe\rename;
+use function Safe\rmdir;
+use function Safe\unlink;
 
 class PluginOrderConfig extends CommonDBTM
 {
     public static string $rightname = 'config';
 
     /** Header image location, relative to GLPI's files directory. */
-    private const MAIL_HEADER_SUBDIR = '_plugins/order/mailheader';
+    private const string MAIL_HEADER_SUBDIR = '_plugins/order/mailheader';
 
     public const CONFIG_NEVER   = 0;
 
@@ -56,13 +66,13 @@ class PluginOrderConfig extends CommonDBTM
 
     public static function canView(): bool
     {
-        return Session::haveRight('config', READ);
+        return Session::haveRight(Config::$rightname, READ);
     }
 
 
     public static function canCreate(): bool
     {
-        return Session::haveRight('config', UPDATE);
+        return Session::haveRight(Config::$rightname, UPDATE);
     }
 
 
@@ -70,9 +80,7 @@ class PluginOrderConfig extends CommonDBTM
     {
         static $config = null;
 
-        if (is_null($config)) {
-            $config = new self();
-        }
+        $config ??= new self();
 
         if ($update) {
             $config->getFromDB(1);
@@ -483,13 +491,13 @@ class PluginOrderConfig extends CommonDBTM
         if ($header_path !== null) {
             echo "<img src='" . htmlescape($this->getMailHeaderWebPath())
                . "' alt='' style='max-width:320px;max-height:90px;display:block;margin:0 auto 6px;border:1px solid rgba(0,0,0,.15);padding:2px;background:#fff;'>";
-            $size = @getimagesize($header_path);
+            $size = $this->getImageInfo($header_path);
             echo "<span class='text-muted' style='font-size:0.85em;display:block;margin-bottom:8px;'>"
                . htmlescape(sprintf(
                    '%s - %s - %s',
                    (string) $this->fields['mail_header_filename'],
-                   $size !== false ? $size[0] . 'x' . $size[1] . ' px' : '?',
-                   Html::convDateTime(date('Y-m-d H:i:s', filemtime($header_path))),
+                   $size !== null ? $size[0] . 'x' . $size[1] . ' px' : '?',
+                   Html::convDateTime(date('Y-m-d H:i:s', $this->getMailHeaderTimestamp($header_path) ?? 0)),
                ))
                . "</span>";
         } else {
@@ -497,6 +505,7 @@ class PluginOrderConfig extends CommonDBTM
                . __s("No header uploaded yet", "order")
                . "</span>";
         }
+
         echo "<input type='file' name='mail_header_file' accept='image/png,image/jpeg,image/gif,image/webp' class='form-control' style='max-width:320px;display:inline-block;'>";
         if ($header_path !== null) {
             echo "<br><label style='margin-top:6px;display:inline-block;'>"
@@ -504,6 +513,7 @@ class PluginOrderConfig extends CommonDBTM
                . __s("Remove current header", "order")
                . "</label>";
         }
+
         echo "</td>";
         echo "</tr>";
 
@@ -582,9 +592,11 @@ class PluginOrderConfig extends CommonDBTM
             if (!is_a($order_type, CommonDBTM::class, true)) {
                 continue;
             }
+
             echo "<option value='" . htmlescape($order_type) . "'>"
                . htmlescape($order_type::getTypeName(1)) . "</option>";
         }
+
         echo "</select></label>";
         echo "<label>" . __s("Field", "order") . "&nbsp;";
         echo "<select name='field' id='generation_field_field' class='form-select' style='display:inline-block;width:auto;min-width:220px;'>";
@@ -628,7 +640,7 @@ class PluginOrderConfig extends CommonDBTM
             $valid     = self::parseReminderEmails($submitted);
 
             $rejected = [];
-            foreach (preg_split('/[,;]/', $submitted) ?: [] as $email) {
+            foreach (preg_split('/[,;]/', $submitted) as $email) {
                 $email = trim($email);
                 if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     $rejected[] = $email;
@@ -649,9 +661,7 @@ class PluginOrderConfig extends CommonDBTM
             $input['not_invoiced_reminder_emails'] = implode(', ', $valid);
         }
 
-        $input = $this->handleMailHeaderInput($input);
-
-        return $input;
+        return $this->handleMailHeaderInput($input);
     }
 
 
@@ -672,9 +682,10 @@ class PluginOrderConfig extends CommonDBTM
         if (!empty($input['_drop_mail_header'])) {
             $current = $this->getMailHeaderPath();
             if ($current !== null) {
-                self::dropMailHeaderDocument(basename($current));
-                @unlink($current);
+                $this->dropMailHeaderDocument(basename($current));
+                self::deleteFile($current);
             }
+
             $input['mail_header_filename'] = '';
             Session::addMessageAfterRedirect(__s("Message header removed", "order"), true, INFO);
         }
@@ -711,30 +722,42 @@ class PluginOrderConfig extends CommonDBTM
             'image/gif'  => 'gif',
             'image/webp' => 'webp',
         ];
-        $info = @getimagesize($upload['tmp_name']);
-        $ext  = $info !== false ? ($mime_to_ext[$info['mime']] ?? null) : null;
+        $info = $this->getImageInfo($upload['tmp_name']);
+        $ext  = $info !== null ? ($mime_to_ext[$info['mime']] ?? null) : null;
         if ($ext === null) {
             Session::addMessageAfterRedirect(__s("The header must be a PNG, JPG, GIF or WebP image", "order"), true, ERROR);
             return $input;
         }
 
-        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
-            Session::addMessageAfterRedirect(__s("The header image could not be uploaded", "order"), true, ERROR);
-            return $input;
+        if (!is_dir($dir)) {
+            try {
+                @mkdir($dir, 0755, true);
+            } catch (FilesystemException) {
+                Session::addMessageAfterRedirect(__s("The header image could not be uploaded", "order"), true, ERROR);
+                return $input;
+            }
         }
 
         // One header at a time: drop whatever was there before, Document row
         // included - purging one deletes its file, so it has to happen before
         // the replacement is written.
-        foreach (glob($dir . '/header.*') ?: [] as $old) {
-            self::dropMailHeaderDocument(basename($old));
-            @unlink($old);
+        foreach (self::getMailHeaderFiles() as $old) {
+            $this->dropMailHeaderDocument(basename($old));
+            self::deleteFile($old);
         }
 
         $filename = 'header.' . $ext;
-        $moved = is_uploaded_file($upload['tmp_name'])
-            ? move_uploaded_file($upload['tmp_name'], $dir . '/' . $filename)
-            : @rename($upload['tmp_name'], $dir . '/' . $filename);
+        if (is_uploaded_file($upload['tmp_name'])) {
+            $moved = move_uploaded_file($upload['tmp_name'], $dir . '/' . $filename);
+        } else {
+            try {
+                @rename($upload['tmp_name'], $dir . '/' . $filename);
+                $moved = true;
+            } catch (FilesystemException) {
+                $moved = false;
+            }
+        }
+
         if (!$moved) {
             Session::addMessageAfterRedirect(__s("The header image could not be uploaded", "order"), true, ERROR);
             return $input;
@@ -997,6 +1020,7 @@ class PluginOrderConfig extends CommonDBTM
                 $days[$threshold] = $threshold;
             }
         }
+
         sort($days);
 
         return $days;
@@ -1009,6 +1033,68 @@ class PluginOrderConfig extends CommonDBTM
     public static function getMailHeaderDir(): string
     {
         return GLPI_DOC_DIR . '/' . self::MAIL_HEADER_SUBDIR;
+    }
+
+
+    /**
+     * Every header image on disk, whatever its extension.
+     *
+     * @return string[] Absolute paths, none when the directory cannot be searched
+     */
+    private static function getMailHeaderFiles(): array
+    {
+        try {
+            return glob(self::getMailHeaderDir() . '/header.*');
+        } catch (FilesystemException) {
+            return [];
+        }
+    }
+
+
+    /**
+     * Delete a header image that may be gone already.
+     *
+     * Purging its Document takes the file with it, and a file that cannot be
+     * deleted must not stop the upload or the uninstallation it is part of.
+     */
+    private static function deleteFile(string $path): void
+    {
+        try {
+            @unlink($path);
+        } catch (FilesystemException) {
+            // Nothing left to do
+        }
+    }
+
+
+    /**
+     * Size and type of an image, or null when the file is not one.
+     *
+     * An administrator may pick any file, so that is an answer, not an error.
+     */
+    private function getImageInfo(string $path): ?array
+    {
+        try {
+            return @getimagesize($path);
+        } catch (ImageException) {
+            return null;
+        }
+    }
+
+
+    /**
+     * Modification time of the header image, or null when it cannot be read.
+     *
+     * The date is only shown and used to bust caches: an image replaced at this
+     * very moment must not break the settings page or a notification.
+     */
+    private function getMailHeaderTimestamp(string $path): ?int
+    {
+        try {
+            return filemtime($path);
+        } catch (FilesystemException) {
+            return null;
+        }
     }
 
 
@@ -1038,7 +1124,7 @@ class PluginOrderConfig extends CommonDBTM
             return (int) reset($existing)['id'];
         }
 
-        $size = @getimagesize($path);
+        $size = $this->getImageInfo($path);
         $id   = $document->add([
             'name'         => __s("Message header", "order"),
             'entities_id'  => 0,
@@ -1048,7 +1134,7 @@ class PluginOrderConfig extends CommonDBTM
             return null;
         }
 
-        self::setDocumentFile($document, $filepath, $size !== false ? $size['mime'] : 'image/png');
+        self::setDocumentFile($document, $filepath, $size !== null ? $size['mime'] : 'image/png');
 
         return (int) $id;
     }
@@ -1078,7 +1164,7 @@ class PluginOrderConfig extends CommonDBTM
      * Purging takes the file with it, so this must run before a replacement is
      * written - otherwise GLPI would delete the freshly uploaded header.
      */
-    private static function dropMailHeaderDocument(string $filename): void
+    private function dropMailHeaderDocument(string $filename): void
     {
         if ($filename === '') {
             return;
@@ -1123,7 +1209,7 @@ class PluginOrderConfig extends CommonDBTM
             return null;
         }
 
-        return $CFG_GLPI['url_base'] . '/plugins/order/front/mailheader.php?ts=' . filemtime($path);
+        return $CFG_GLPI['url_base'] . '/plugins/order/front/mailheader.php?ts=' . $this->getMailHeaderTimestamp($path);
     }
 
 
@@ -1143,7 +1229,7 @@ class PluginOrderConfig extends CommonDBTM
             return null;
         }
 
-        return $CFG_GLPI['root_doc'] . '/plugins/order/front/mailheader.php?ts=' . filemtime($path);
+        return $CFG_GLPI['root_doc'] . '/plugins/order/front/mailheader.php?ts=' . $this->getMailHeaderTimestamp($path);
     }
 
 
@@ -1154,7 +1240,7 @@ class PluginOrderConfig extends CommonDBTM
     public static function parseReminderEmails(string $value): array
     {
         $emails = [];
-        foreach (preg_split('/[,;]/', $value) ?: [] as $email) {
+        foreach (preg_split('/[,;]/', $value) as $email) {
             $email = trim($email);
             if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $emails[strtolower($email)] = $email;
@@ -1373,10 +1459,15 @@ class PluginOrderConfig extends CommonDBTM
         //New table
         $DB->doQuery("DROP TABLE IF EXISTS `" . self::getTable() . "`");
 
-        foreach (glob(self::getMailHeaderDir() . '/header.*') ?: [] as $file) {
-            @unlink($file);
+        foreach (self::getMailHeaderFiles() as $file) {
+            self::deleteFile($file);
         }
-        @rmdir(self::getMailHeaderDir());
+
+        try {
+            @rmdir(self::getMailHeaderDir());
+        } catch (FilesystemException) {
+            // No header was ever uploaded, or the directory holds other files
+        }
     }
 
 

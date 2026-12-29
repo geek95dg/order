@@ -457,11 +457,13 @@
         {% endif %}
     </div>
 
-    <script type="text/javascript">
+    {# Html::scriptBlock() prints the tag, so these scripts get a CSP nonce as soon as GLPI has one. #}
+    {% set filters_js %}
     $(function() {
         $('.filter-select-multiple').select2();
     });
-    </script>
+    {% endset %}
+    {{ call('Html::scriptBlock', [filters_js])|raw }}
 
     {# Inline editing functionality #}
     {% if canedit %}
@@ -474,7 +476,7 @@
                 </div>
             </div>
 
-            <script type="text/javascript">
+            {% set summary_edit_js %}
                 function hideForm{{ summary_data.rand }}() {
                     $('#quantity{{ summary_data.rand }}').show();
                     $('#viewquantity{{ summary_data.rand }} input').remove();
@@ -551,7 +553,8 @@
                         }
                     });
                 }
-            </script>
+            {% endset %}
+            {{ call('Html::scriptBlock', [summary_edit_js])|raw }}
         {% endif %}
 
         {# Detail table editing #}
@@ -563,7 +566,7 @@
                 </div>
             </div>
 
-            <script type="text/javascript">
+            {% set detail_edit_js %}
                 function detail_hideForm{{ rand }}() {
                     {% for item in edit_data %}
                         $('#detail_pricetaxfree{{ item.id }}').show();
@@ -627,7 +630,8 @@
                         $('body').append('<input type="hidden" name="detail_old_discount[{{ item.id }}]" value="{{ item.discount }}" />');
                     });
                 {% endfor %}
-            </script>
+            {% endset %}
+            {{ call('Html::scriptBlock', [detail_edit_js])|raw }}
         {% endif %}
     {% endif %}
 
@@ -639,7 +643,7 @@
 {% endif %}
 
 {% if hide_and_show is defined and hide_and_show %}
-    <script>
+    {% set toggle_table_js %}
         $(function() {
             // Toggle button functionality
             $('#toggle-table-{{ datatable_id }}').on('click', function() {
@@ -689,5 +693,6 @@
                 });
             });
         });
-    </script>
+    {% endset %}
+    {{ call('Html::scriptBlock', [toggle_table_js])|raw }}
 {% endif %}

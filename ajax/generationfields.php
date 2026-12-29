@@ -33,7 +33,7 @@
  */
 
 Session::checkLoginUser();
-Session::checkRight('config', UPDATE);
+Session::checkRight(Config::$rightname, UPDATE);
 
 $itemtype = (string) ($_GET['itemtype'] ?? '');
 $fields   = PluginOrderGenerationField::getAvailableFields($itemtype);
