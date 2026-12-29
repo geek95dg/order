@@ -503,13 +503,8 @@
                     }
 
                     $(field).addClass('is-invalid');
-                    // Create field type label for the message
-                    let fieldTypeLabel = '';
-                    if (fieldType === 'name') fieldTypeLabel = "{{ __('name') }}";
-                    if (fieldType === 'serial') fieldTypeLabel = "{{ __('serial number') }}";
-
                     // Add error message after the input
-                    $(field).after('<div class="invalid-feedback"> {{ __("An asset with this value already exists") }} </div>');
+                    $(field).after('<div class="invalid-feedback"> {{ __("An asset with this value already exists", "order") }} </div>');
 
                     // Add required attribute for visual indication
                     $(field).attr('required', 'required');

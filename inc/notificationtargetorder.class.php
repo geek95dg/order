@@ -136,20 +136,16 @@ class PluginOrderNotificationTargetOrder extends NotificationTarget
 
             switch ($event) {
                 case "ask":
-                    $this->data['##lang.ordervalidation.users##'] = __s("Request order validation", "order")
-                                                                . " " . __s("By");
+                    $this->data['##lang.ordervalidation.users##'] = sprintf(__s("%s by", "order"), __s("Request order validation", "order"));
                     break;
                 case "validation":
-                    $this->data['##lang.ordervalidation.users##'] = __s("Order is validated", "order")
-                                                                . " " . __s("By");
+                    $this->data['##lang.ordervalidation.users##'] = sprintf(__s("%s by", "order"), __s("Order is validated", "order"));
                     break;
                 case "cancel":
-                    $this->data['##lang.ordervalidation.users##'] = __s("Order canceled", "order")
-                                                                . " " . __s("By");
+                    $this->data['##lang.ordervalidation.users##'] = sprintf(__s("%s by", "order"), __s("Order canceled", "order"));
                     break;
                 case "undovalidation":
-                    $this->data['##lang.ordervalidation.users##'] = __s("Validation canceled successfully", "order")
-                                                                . " " . __s("By");
+                    $this->data['##lang.ordervalidation.users##'] = sprintf(__s("%s by", "order"), __s("Validation canceled successfully", "order"));
                     break;
                 case "delivered":
                     $this->data['##lang.ordervalidation.users##'] = __s("No item to generate", "order");
@@ -182,7 +178,7 @@ class PluginOrderNotificationTargetOrder extends NotificationTarget
             'ordervalidation.state'       => __s("Status"),
             'ordervalidation.comment'     => __s("Comment of validation", "order"),
             'ordervalidation.users'       => __s("Editor of validation", "order"),
-            'order.entity'                => __s("Delivery date"),
+            'order.entity'                => __s("Entity"),
             'order.item.name'             => __s("Name"),
             'order.item.state'            => __s("Status"),
             'order.item.numorder'         => __s("Order number"),
@@ -190,8 +186,8 @@ class PluginOrderNotificationTargetOrder extends NotificationTarget
             'order.item.duedate'          => __s("Estimated due date", "order"),
             'order.item.deliverydate'     => __s("Delivery date"),
             'order.item.comment'          => __s("Comments"),
-            'order.author.name'           => __s("Author"),
-            'order.author.phone'          => __s("Author") . ' - ' . __s("Phone"),
+            'order.author.name'           => __s("Author", "order"),
+            'order.author.phone'          => __s("Author", "order") . ' - ' . __s("Phone"),
             'order.deliveryuser.name'     => __s("Recipient"),
             'order.deliveryuser.phone'    => __s("Recipient") . ' - ' . __s("Phone"),
             'order.reminderdays'          => __s("Reminder threshold in days", "order"),
@@ -598,7 +594,7 @@ class PluginOrderNotificationTargetOrder extends NotificationTarget
     **/
     public function addAdditionalTargets($event = '')
     {
-        $this->addTarget(self::AUTHOR, __s("Author"));
+        $this->addTarget(self::AUTHOR, __s("Author", "order"));
         $this->addTarget(self::AUTHOR_GROUP, __s("Author group", "order"));
         $this->addTarget(self::DELIVERY_USER, __s("Recipient"));
         $this->addTarget(self::DELIVERY_GROUP, __s("Recipient group", "order"));

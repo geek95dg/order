@@ -41,7 +41,7 @@ $order    = new PluginOrderOrder();
 
 if (isset($_POST["add"])) {
     if (PluginOrderOrder_Supplier::canCreate() && (isset($_POST["plugin_order_orders_id"]) && $_POST["plugin_order_orders_id"] > 0) && $supplier->add($_POST)) {
-        $new_value = __s("Add") . " ";
+        $new_value = __s("Add", "order") . " ";
         if ($_POST["num_quote"]) {
             $new_value .= __s("Quote number", "order") . " " . $_POST["num_quote"];
         }

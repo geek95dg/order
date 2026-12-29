@@ -71,7 +71,7 @@ class PluginOrderReference extends CommonDBTM
 
     public static function getTypeName($nb = 0)
     {
-        return __s("Product reference", "order");
+        return $nb > 1 ? __s("Products references", "order") : __s("Product reference", "order");
     }
 
 
@@ -92,7 +92,7 @@ class PluginOrderReference extends CommonDBTM
             'id'            => 1,
             'table'         => self::getTable(),
             'field'         => 'name',
-            'name'          => __s('Reference'),
+            'name'          => __s('Product name', 'order'),
             'datatype'      => 'itemlink',
             'checktype'     => 'text',
             'displaytype'   => 'text',
@@ -1096,7 +1096,7 @@ class PluginOrderReference extends CommonDBTM
             echo "</table>";
         } else {
             echo "<table class='tab_cadre_fixe'>";
-            echo "<tr class='tab_bg_1'><td class='center'>" . __s("No item to display") . "</td></tr>";
+            echo "<tr class='tab_bg_1'><td class='center'>" . __s("No results found") . "</td></tr>";
             echo "</table>";
         }
 

@@ -385,7 +385,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
             'id'            => 3,
             'table'         => 'glpi_plugin_order_ordertaxes',
             'field'         => 'name',
-            'name'          => __s('VAT', 'order') . ' ' . __s('Postage', 'order'),
+            'name'          => __s('VAT on postage', 'order'),
             'datatype'      => 'dropdown',
             'checktype'     => 'text',
             'displaytype'   => 'dropdown',
@@ -493,7 +493,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
             'id'            => 13,
             'table'         => self::getTable(),
             'field'         => 'deliverydate',
-            'name'          => __s('Delivery due date'),
+            'name'          => __s('Delivery date'),
             'datatype'      => 'date',
             'checktype'     => 'date',
             'displaytype'   => 'date',
@@ -1146,7 +1146,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "</tr>";
 
         /* TVA ecotax price */
-        echo "<tr class='tab_bg_1'><td>" . __s("VAT", "order") . " " . __s("Eco-responsibility fees", "order") . ": </td><td>";
+        echo "<tr class='tab_bg_1'><td>" . __s("VAT on Eco-responsibility fees", "order") . ": </td><td>";
         $PluginOrderConfig = new PluginOrderConfig();
         $default_taxes     = $PluginOrderConfig->getDefaultTaxes();
 
@@ -1167,7 +1167,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "</td>";
 
         /* tva port price */
-        echo "<td>" . __s("VAT", "order") . " " . __s("Postage", "order") . ": </td><td>";
+        echo "<td>" . __s("VAT on postage", "order") . ": </td><td>";
         $PluginOrderConfig = new PluginOrderConfig();
         $default_taxes     = $PluginOrderConfig->getDefaultTaxes();
 
@@ -1266,7 +1266,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "</tr>";
 
         echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Associable to a ticket") . "&nbsp;:</td><td>";
+        echo "<td>" . __s("Associable to a ticket") . ":</td><td>";
         if ($canedit) {
             Dropdown::showYesNo('is_helpdesk_visible', $this->fields['is_helpdesk_visible']);
         } else {
@@ -1304,7 +1304,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "</tr>";
 
         echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Global discount to apply to items", 'order') . "&nbsp;:</td><td>";
+        echo "<td>" . __s("Global discount to apply to items", 'order') . ":</td><td>";
         if ($canedit) {
             echo "<input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='global_discount' size='5'"
             . ' value="' . Html::formatNumber($this->fields["global_discount"], true) . "\" class='smalldecimal'>";
@@ -1324,7 +1324,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
             echo "<span style='display:none'>";
         }
 
-        echo __s("Account section", "order") . " :";
+        echo __s("Account section", "order") . ":";
         if (!$config->isAccountSectionDisplayed()) {
             echo "</span>";
         }
@@ -1363,7 +1363,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "<tr class='tab_bg_1'>";
         echo "<td colspan='2' class='center'>" . $datestring;
         if (!$template && !empty($this->fields['template_name'])) {
-            echo "<span class='small_space'>(" . __s("Template name") . "&nbsp;: "
+            echo "<span class='small_space'>(" . __s("Template name") . ": "
             . $this->fields['template_name'] . ")</span>";
         }
 
@@ -1396,7 +1396,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "<tr class='tab_bg_1'>";
         echo "<td colspan='2'>";
         echo "<table class='format'>";
-        echo "<tr class='tab_bg_1'><td>" . __s("Author") . ":</td><td style='width: 170px;'>";
+        echo "<tr class='tab_bg_1'><td>" . __s("Author", "order") . ":</td><td style='width: 170px;'>";
         if ($canedit) {
             $value = $template == 'newcomp' ? Session::getLoginUserID() : $this->fields['users_id'];
             User::Dropdown([
@@ -2311,14 +2311,14 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
 
             echo "<br><div class='center'>";
             echo "<table class='tab_cadre' width='15%'>";
-            echo "<tr class='tab_bg_2'><td>" . __s("Budget already used") . ": </td>";
+            echo "<tr class='tab_bg_2'><td>" . __s("Budget already used", "order") . ": </td>";
             echo "<td>";
             echo Html::formatNumber($total) . "</td>";
             echo "</tr>";
             echo "</table></div>";
         } else {
             echo "<table class='tab_cadre_fixe'>";
-            echo "<tr><td class='center'>" . __s("No item to display") . "</td></tr>";
+            echo "<tr><td class='center'>" . __s("No results found") . "</td></tr>";
             echo "</table>";
         }
     }
@@ -2565,6 +2565,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
     {
         return match ($name) {
             'notInvoicedReminder' => ['description' => __s("Remind about orders not invoiced", "order")],
+            'computeLateOrders' => ['description' => __s("Look for late orders", "order")],
             default => ['description' => $name],
         };
     }
@@ -2766,11 +2767,11 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
                     if (NotificationEvent::raiseEvent('duedate', new PluginOrderOrder(), $options)) {
                         if ($task) {
                             $task->log(Dropdown::getDropdownName("glpi_entities", $entity)
-                            . sprintf('&nbsp;:  %s%s', $message, PHP_EOL));
+                            . sprintf(': %s%s', $message, PHP_EOL));
                             $task->addVolume(1);
                         } else {
                             Session::addMessageAfterRedirect(Dropdown::getDropdownName("glpi_entities", $entity)
-                                                      . ('&nbsp;:  ' . $message));
+                                                      . (': ' . $message));
                         }
 
                         $input["type"]     = Alert::THRESHOLD;
@@ -2783,10 +2784,10 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
                         }
                     } elseif ($task) {
                         $task->log(Dropdown::getDropdownName("glpi_entities", $entity)
-                            . "&nbsp;: Send order alert failed\n");
+                            . ": " . __s("Send order alert failed", "order") . "\n");
                     } else {
                         Session::addMessageAfterRedirect(Dropdown::getDropdownName("glpi_entities", $entity)
-                                                  . "&nbsp;: Send order alert failed", false, ERROR);
+                                                  . ": " . __s("Send order alert failed", "order"), false, ERROR);
                     }
                 }
             }

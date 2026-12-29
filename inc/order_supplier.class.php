@@ -346,7 +346,7 @@ class PluginOrderOrder_Supplier extends CommonDBChild // phpcs:ignore
                     $name = __s("No specified status", "order");
                 }
 
-                echo "<td>" . $name . "&nbsp;:" . $ref . "</td>";
+                echo "<td>" . $name . ": " . $ref . "</td>";
                 echo "</tr>";
             }
         }

@@ -421,7 +421,7 @@ class PluginOrderLink extends CommonDBChild
             $columns['quantity'] = __s("Quantity", "order");
         }
 
-        $columns['reference'] = __s("Reference");
+        $columns['reference'] = __s("Product reference", "order");
         $columns['status'] = __s("Status");
         $columns['entity'] = __s("Entity");
         $columns['delivery_date'] = __s("Delivery date");

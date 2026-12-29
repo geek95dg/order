@@ -50,7 +50,7 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
     {
         $ref = new PluginOrderReference();
         $ref->getFromDB($this->fields['plugin_order_references_id']);
-        return sprintf(__s('Supplier for the reference "%1$s"'), $ref->getName());
+        return sprintf(__s('Supplier for the reference "%1$s"', 'order'), $ref->getName());
     }
 
 
@@ -297,7 +297,7 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
         echo "<tr><th colspan='5'>" . __s("Supplier Detail", "order") . "</th></tr>";
         echo "<tr><th>&nbsp;</th>";
         echo "<th>" . __s("Supplier") . "</th>";
-        echo "<th>" . __s("Product reference", "order") . "</th>";
+        echo "<th>" . __s("Manufacturer's product reference", "order") . "</th>";
         echo "<th>" . __s("Unit price tax free", "order") . "</th>";
         echo "</tr>";
 
@@ -564,8 +564,8 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
             echo "<th>" . __s("Entity") . "</th>";
             echo "<th>" . __s("Manufacturer") . "</th>";
             echo "<th>" . __s("Product reference", "order") . "</th>";
-            echo "<th>" . __s("Reference") . "</th>";
-            echo "<th>" . __s("Product reference", "order") . "</th>";
+            echo "<th>" . __s("Item type") . "</th>";
+            echo "<th>" . __s("Manufacturer's product reference", "order") . "</th>";
             echo "<th>" . __s("Unit price tax free", "order") . "</th></tr>";
 
             foreach ($result_limited as $data) {
