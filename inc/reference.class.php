@@ -28,7 +28,10 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Asset\Asset;
 use Glpi\DBAL\QuerySubQuery;
+
+use function Safe\preg_match;
 
 /**
  * -------------------------------------------------------------------------
@@ -252,9 +255,9 @@ class PluginOrderReference extends CommonDBTM
             $item = getItemForItemtype($values['itemtype']);
             if ($item !== false) {
                 return $item->getTypeName();
-            } else {
-                return $values['itemtype'];
             }
+
+            return $values['itemtype'];
         }
 
         return '';
@@ -310,7 +313,7 @@ class PluginOrderReference extends CommonDBTM
         }
 
         // GLPI 11+ custom assets: resolve via AssetDefinition
-        if (class_exists('Glpi\Asset\Asset') && is_a($itemtype, 'Glpi\Asset\Asset', true)) {
+        if (class_exists(Asset::class) && is_a($itemtype, 'Glpi\Asset\Asset', true)) {
             $item = getItemForItemtype($itemtype);
             if ($item !== false && method_exists($item, 'getDefinition')) {
                 $definition = $item->getDefinition();
@@ -342,7 +345,7 @@ class PluginOrderReference extends CommonDBTM
         }
 
         // GLPI 11+ custom assets: resolve via AssetDefinition
-        if (class_exists('Glpi\Asset\Asset') && is_a($itemtype, 'Glpi\Asset\Asset', true)) {
+        if (class_exists(Asset::class) && is_a($itemtype, 'Glpi\Asset\Asset', true)) {
             $item = getItemForItemtype($itemtype);
             if ($item !== false && method_exists($item, 'getDefinition')) {
                 $definition = $item->getDefinition();
@@ -363,12 +366,11 @@ class PluginOrderReference extends CommonDBTM
      * Check if an itemtype is a GLPI 11+ custom asset.
      *
      * @param string $itemtype The itemtype class name
-     * @return bool
      */
     public static function isCustomAsset(string $itemtype): bool
     {
         // Check by class hierarchy if the class exists
-        if (class_exists('Glpi\Asset\Asset') && is_a($itemtype, 'Glpi\Asset\Asset', true)) {
+        if (class_exists(Asset::class) && is_a($itemtype, 'Glpi\Asset\Asset', true)) {
             return true;
         }
 
@@ -414,7 +416,7 @@ class PluginOrderReference extends CommonDBTM
                         return (int) $row['id'];
                     }
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable) {
                 // Fall through
             }
         }
@@ -449,7 +451,7 @@ class PluginOrderReference extends CommonDBTM
                         return htmlspecialchars($row['label'], ENT_QUOTES, 'UTF-8');
                     }
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable) {
                 // Fall through to default
             }
         }
@@ -495,10 +497,10 @@ class PluginOrderReference extends CommonDBTM
     {
         if (!$this->referenceInUse()) {
             return true;
-        } else {
-            Session::addMessageAfterRedirect(__s("Reference(s) in use", "order"), true, ERROR);
-            return false;
         }
+
+        Session::addMessageAfterRedirect(__s("Reference(s) in use", "order"), true, ERROR);
+        return false;
     }
 
 
@@ -508,11 +510,7 @@ class PluginOrderReference extends CommonDBTM
             "glpi_plugin_order_orders_items",
             ['plugin_order_references_id' => $this->fields["id"]],
         );
-        if ($number > 0) {
-            return true;
-        } else {
-            return false;
-        }
+        return $number > 0;
     }
 
 
@@ -522,9 +520,9 @@ class PluginOrderReference extends CommonDBTM
 
         if (self::canView()) {
             return '<a href="' . $link . "?id=" . $data["id"] . '">' . $data["name"] . "</a>";
-        } else {
-            return $data['name'];
         }
+
+        return $data['name'];
     }
 
 
@@ -640,51 +638,54 @@ class PluginOrderReference extends CommonDBTM
 
         if (count($result) === 0) {
             return 0;
-        } else {
-            $row = $result->current();
-            $item = getItemForItemtype($itemtype);
-            if (
-                $item === false
-                || (int) $row["templates_id"] === 0
-                || !$item->getFromDB($row["templates_id"])
-            ) {
-                return 0;
+        }
+
+        $row = $result->current();
+        $item = getItemForItemtype($itemtype);
+        if (
+            $item === false
+            || (int) $row["templates_id"] === 0
+            || !$item->getFromDB($row["templates_id"])
+        ) {
+            return 0;
+        }
+
+        if ($item->getField('entities_id') == $entity
+        || ($item->maybeRecursive()
+        && $item->fields['is_recursive']
+        && Session::haveAccessToEntity($entity, true))) {
+            return $item->getField('id');
+        }
+
+        if ($item->getField('template_name') != NOT_AVAILABLE) {
+            //Workaround when templates are not recursive (ie computers, monitors, etc.)
+            //If templates have the same name in several entities : search for a template with
+            //the same name
+            $criteria_template = [
+                'SELECT' => ['id'],
+                'FROM' => $item->getTable(),
+                'WHERE' => [
+                    'entities_id' => $entity,
+                    'template_name' => $item->fields['template_name'],
+                    'is_template' => 1,
+                ],
+            ];
+            // For GLPI 11+ custom assets, scope to the specific asset definition
+            $definition_id = self::getAssetDefinitionId($itemtype);
+            if ($definition_id !== null) {
+                $criteria_template['WHERE']['assets_assetdefinitions_id'] = $definition_id;
             }
 
-            if ($item->getField('entities_id') == $entity
-            || ($item->maybeRecursive()
-            && $item->fields['is_recursive']
-            && Session::haveAccessToEntity($entity, true))) {
-                return $item->getField('id');
-            } elseif ($item->getField('template_name') != NOT_AVAILABLE) {
-                //Workaround when templates are not recursive (ie computers, monitors, etc.)
-                //If templates have the same name in several entities : search for a template with
-                //the same name
-                $criteria_template = [
-                    'SELECT' => ['id'],
-                    'FROM' => $item->getTable(),
-                    'WHERE' => [
-                        'entities_id' => $entity,
-                        'template_name' => $item->fields['template_name'],
-                        'is_template' => 1,
-                    ],
-                ];
-                // For GLPI 11+ custom assets, scope to the specific asset definition
-                $definition_id = self::getAssetDefinitionId($itemtype);
-                if ($definition_id !== null) {
-                    $criteria_template['WHERE']['assets_assetdefinitions_id'] = $definition_id;
-                }
-                $result_template = $DB->request($criteria_template);
-                if (count($result_template) >= 1) {
-                    $row_template = $result_template->current();
-                    return $row_template["id"];
-                } else {
-                    return 0;
-                }
-            } else {
-                return 0;
+            $result_template = $DB->request($criteria_template);
+            if (count($result_template) >= 1) {
+                $row_template = $result_template->current();
+                return $row_template["id"];
             }
+
+            return 0;
         }
+
+        return 0;
     }
 
 

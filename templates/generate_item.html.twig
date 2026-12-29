@@ -291,7 +291,8 @@
     </table>
 </div>
 
-<script type="text/javascript">
+{# Html::scriptBlock() prints the tag, so this script gets a CSP nonce as soon as GLPI has one. #}
+{% set generate_item_js %}
 	function plugin_order_adaptOnSelectedEntity(id, value) {
         // Make AJAX call
         $.ajax({
@@ -531,4 +532,5 @@
             sendFieldUpdateToServer(this, 'serial');
         });
     });
-</script>
+{% endset %}
+{{ call('Html::scriptBlock', [generate_item_js])|raw }}

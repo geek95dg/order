@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - The OT popup field feeding the document's Order column is labeled "ORDER number"
 - Plugin buttons use semantic Tabler classes, so custom themes cannot leave them unreadable
 - Synchronised with upstream pluginsGLPI/order 2.12.9; custom assets now become orderable through the upstream "Orderable" capacity, granted automatically on upgrade to definitions that were already in use
+- Code brought in line with the checks of the plugin workflow (PHPStan, Rector, TwigCS, code style); no change in behaviour. A stored OT document or mail header image that exists but cannot be read now answers 404 instead of an empty file
 
 ## [2.12.9] - 2026-08-04
 

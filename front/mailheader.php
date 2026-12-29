@@ -28,6 +28,11 @@
  * -------------------------------------------------------------------------
  */
 
+use Safe\Exceptions\FilesystemException;
+use Symfony\Component\HttpFoundation\Response;
+
+use function Safe\file_get_contents;
+
 /**
  * Serves the configured e-mail header image.
  *
@@ -39,9 +44,16 @@
 $config = PluginOrderConfig::getConfig();
 $path   = $config->getMailHeaderPath();
 
+// A plain 404: mail clients have no use for GLPI's error page
 if ($path === null) {
-    http_response_code(404);
-    exit;
+    return new Response(status: Response::HTTP_NOT_FOUND);
+}
+
+try {
+    $image = file_get_contents($path);
+} catch (FilesystemException) {
+    // Removed since its path was checked
+    return new Response(status: Response::HTTP_NOT_FOUND);
 }
 
 $mimes = [
@@ -52,8 +64,12 @@ $mimes = [
 ];
 $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
-header('Content-Type: ' . ($mimes[$ext] ?? 'application/octet-stream'));
-header('Content-Length: ' . filesize($path));
-header('Cache-Control: public, max-age=86400');
-readfile($path);
-exit;
+// PHP has announced "no-cache" when the session was opened, and Symfony would
+// add our value to it instead of replacing it.
+header_remove('Cache-Control');
+
+return new Response($image, Response::HTTP_OK, [
+    'Content-Type'   => $mimes[$ext] ?? 'application/octet-stream',
+    'Content-Length' => (string) strlen($image),
+    'Cache-Control'  => 'public, max-age=86400',
+]);

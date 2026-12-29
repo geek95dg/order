@@ -56,7 +56,6 @@ class PluginOrderBill extends CommonDropdown
     /**
      * Bills attached to an order, newest first.
      *
-     * @param int  $orders_id
      * @param bool $include_archived Also return bills superseded by a later one
      * @return array<int, array> Raw rows indexed by bill id
      */
