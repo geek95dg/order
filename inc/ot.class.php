@@ -859,7 +859,7 @@ HTML;
             $html .= "</tr>\n";
         }
 
-        $html .= <<<HTML
+        return $html . <<<HTML
     </tbody>
 </table>
 
@@ -877,8 +877,6 @@ HTML;
 </body>
 </html>
 HTML;
-
-        return $html;
     }
 
 

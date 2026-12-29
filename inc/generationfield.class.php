@@ -292,7 +292,7 @@ class PluginOrderGenerationField extends CommonDBTM
      */
     public static function applyExtras(array $input, string $itemtype, array $posted): array
     {
-        foreach (self::getForItemtype($itemtype) as $field => $label) {
+        foreach (array_keys(self::getForItemtype($itemtype)) as $field) {
             // fields-plugin values live in container tables, not on the asset
             // row: they are written separately, after the asset exists.
             if (str_starts_with($field, 'fields_')) {
@@ -327,7 +327,7 @@ class PluginOrderGenerationField extends CommonDBTM
         }
 
         $per_container = [];
-        foreach (self::getForItemtype($itemtype) as $field => $label) {
+        foreach (array_keys(self::getForItemtype($itemtype)) as $field) {
             if (!str_starts_with($field, 'fields_')) {
                 continue;
             }

@@ -95,7 +95,7 @@ class PluginOrderBill extends CommonDropdown
         global $DB;
 
         $archived = 0;
-        foreach (self::getForOrder($orders_id) as $bill_id => $row) {
+        foreach (array_keys(self::getForOrder($orders_id)) as $bill_id) {
             if ($bill_id === $current_bill_id) {
                 continue;
             }
