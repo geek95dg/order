@@ -1030,3 +1030,350 @@ msgstr ""
 #: ajax/massreception.php:52
 msgid "Number to deliver"
 msgstr ""
+
+#: front/order.form.php:137
+msgid "The bill stays attached to this order. Confirm on the validation tab whether it is still correct."
+msgstr ""
+
+#: front/order.form.php:150
+msgid "The order has been closed again with its existing bill."
+msgstr ""
+
+#: front/order.form.php:156
+msgid "This order has no bill to confirm."
+msgstr ""
+
+#: inc/bill.class.php:284
+msgid "Archived"
+msgstr ""
+
+#: inc/config.class.php:454
+msgid "Reminders for orders not invoiced"
+msgstr ""
+
+#: inc/config.class.php:457
+msgid "Reminder thresholds in days"
+msgstr ""
+
+#: inc/config.class.php:459
+msgid "Comma separated, for example 14,30,60 - leave empty to disable"
+msgstr ""
+
+#: inc/config.class.php:470 inc/notificationtargetorder.class.php:609
+msgid "Additional reminder recipients"
+msgstr ""
+
+#: inc/config.class.php:472
+msgid "Comma separated addresses, notified on top of the order author"
+msgstr ""
+
+#: inc/config.class.php:482
+msgid "E-mail appearance"
+msgstr ""
+
+#: inc/config.class.php:485
+msgid "Upload message header"
+msgstr ""
+
+#: inc/config.class.php:487
+msgid "Image prepended to every e-mail sent by the Order plugin"
+msgstr ""
+
+#: inc/config.class.php:505
+msgid "No header uploaded yet"
+msgstr ""
+
+#: inc/config.class.php:513
+msgid "Remove current header"
+msgstr ""
+
+#: inc/config.class.php:552 inc/generationfield.class.php:60
+msgid "Generation extra fields"
+msgstr ""
+
+#: inc/config.class.php:555
+msgid "Extra asset fields (for example an IMEI) shown as additional columns on the item generation form, per item type. Custom asset fields are supported."
+msgstr ""
+
+#: inc/config.class.php:561
+msgid "No extra field mapped yet"
+msgstr ""
+
+#: inc/config.class.php:565 inc/config.class.php:590
+msgid "Item type"
+msgstr ""
+
+#: inc/config.class.php:566 inc/config.class.php:603
+msgid "Field"
+msgstr ""
+
+#: inc/config.class.php:655
+#, php-format
+msgid "These addresses are not valid and were ignored: %s"
+msgstr ""
+
+#: inc/config.class.php:692
+msgid "Message header removed"
+msgstr ""
+
+#: inc/config.class.php:704
+msgid "The plugin database is outdated: run the plugin update, then upload the header again"
+msgstr ""
+
+#: inc/config.class.php:712 inc/config.class.php:738 inc/config.class.php:764
+msgid "The header image could not be uploaded"
+msgstr ""
+
+#: inc/config.class.php:717
+msgid "The header image is too large (max 2 MB)"
+msgstr ""
+
+#: inc/config.class.php:730
+msgid "The header must be a PNG, JPG, GIF or WebP image"
+msgstr ""
+
+#: inc/config.class.php:769
+msgid "Message header uploaded"
+msgstr ""
+
+#: inc/config.class.php:1131
+msgid "Message header"
+msgstr ""
+
+#: inc/generationfield.class.php:445
+msgid "This field cannot be mapped for this item type"
+msgstr ""
+
+#: inc/generationfield.class.php:450
+msgid "This field is already mapped for this item type"
+msgstr ""
+
+#: inc/notificationtargetorder.class.php:63
+#: inc/notificationtargetorder.class.php:158
+msgid "Order not invoiced"
+msgstr ""
+
+#: inc/notificationtargetorder.class.php:131
+#: inc/notificationtargetorder.class.php:197
+msgid "Reminder threshold in days"
+msgstr ""
+
+#: inc/notificationtargetorder.class.php:134
+#: inc/notificationtargetorder.class.php:198
+msgid "Days since the order"
+msgstr ""
+
+#: inc/order.class.php:339 inc/order.class.php:2903
+msgid "Generate OT"
+msgstr ""
+
+#: inc/order.class.php:340 inc/order.class.php:2907
+msgid "Invoicing"
+msgstr ""
+
+#: inc/order.class.php:629
+msgid "Invoiced"
+msgstr ""
+
+#: inc/order.class.php:1744
+msgid "Invoice of a reopened order"
+msgstr ""
+
+#: inc/order.class.php:1748
+#, php-format
+msgid "This order is already covered by bill %s of %s, which stays attached to it."
+msgstr ""
+
+#: inc/order.class.php:1753
+msgid "Is this bill still correct?"
+msgstr ""
+
+#: inc/order.class.php:1755
+msgid "If a correcting bill is needed, add it with the Invoicing action: the current bill and the earlier OT documents are then archived and stay attached to the order."
+msgstr ""
+
+#: inc/order.class.php:1762
+msgid "The bill is still correct"
+msgstr ""
+
+#: inc/order.class.php:2567
+msgid "Remind about orders not invoiced"
+msgstr ""
+
+#: inc/order.class.php:2949
+msgid "You are not allowed to generate OT documents"
+msgstr ""
+
+#: inc/order.class.php:2963
+#, php-format
+msgid "OT document generated for order #%s"
+msgstr ""
+
+#: inc/order.class.php:2965 inc/order.class.php:3029
+#, php-format
+msgid "Bill #%s created"
+msgstr ""
+
+#: inc/order.class.php:2971
+msgid "Failed to generate OT document"
+msgstr ""
+
+#: inc/order.class.php:2989
+msgid "You are not allowed to create bills"
+msgstr ""
+
+#: inc/order.class.php:3001
+msgid "An invoice number is required"
+msgstr ""
+
+#: inc/order.class.php:3018
+msgid "No position selected for this bill"
+msgstr ""
+
+#: inc/order.class.php:3035
+msgid "Failed to create the bill"
+msgstr ""
+
+#: inc/orderablecapacity.class.php:55
+msgid "Allow this asset to be referenced as a Product reference and generated from the Generate item massive action."
+msgstr ""
+
+#: inc/ot.class.php:66
+msgid "Cost Center"
+msgstr ""
+
+#: inc/ot.class.php:73
+msgid "ORDER number"
+msgstr ""
+
+#: inc/ot.class.php:80
+msgid "Leave empty to use the order's own number"
+msgstr ""
+
+#: inc/ot.class.php:83
+msgid "Commissioning date"
+msgstr ""
+
+#: inc/ot.class.php:86
+msgid "Warehouse deposit date"
+msgstr ""
+
+#: inc/ot.class.php:89
+msgid "Both dates are optional - fill in only the one that applies"
+msgstr ""
+
+#: inc/ot.class.php:101
+msgid "Serial number source on the document"
+msgstr ""
+
+#: inc/ot.class.php:111
+msgid "Items without a value in the chosen field fall back to their serial number"
+msgstr ""
+
+#: inc/ot.class.php:136
+msgid "Invoice Number"
+msgstr ""
+
+#: inc/ot.class.php:158
+msgid "Several orders are selected: the bill will cover all of their positions."
+msgstr ""
+
+#: inc/ot.class.php:182
+msgid "Positions covered by this bill"
+msgstr ""
+
+#: inc/ot.class.php:184
+msgid "Untick the positions this bill does not cover."
+msgstr ""
+
+#: inc/ot.class.php:191
+#, php-format
+msgid "Position %s"
+msgstr ""
+
+#: inc/ot.class.php:205
+#, php-format
+msgid "currently on bill %s"
+msgstr ""
+
+#: inc/ot.class.php:291
+#, php-format
+msgid "%s previous OT document was archived and stays attached to the order"
+msgid_plural "%s previous OT documents were archived and stay attached to the order"
+msgstr[0] ""
+msgstr[1] ""
+
+#: inc/ot.class.php:410
+#, php-format
+msgid "%s previous bill no longer covers any position and was archived"
+msgid_plural "%s previous bills no longer cover any position and were archived"
+msgstr[0] ""
+msgstr[1] ""
+
+#: inc/ot.class.php:507
+#, php-format
+msgid "Archived on %s: replaced by a newer OT document"
+msgstr ""
+
+#: inc/notificationtargetorder.class.php
+#, php-format
+msgid "%s by"
+msgstr ""
+
+#: front/order_supplier.form.php
+msgid "Add"
+msgstr ""
+
+#: templates/generate_item.html.twig
+msgid "An asset with this value already exists"
+msgstr ""
+
+#: inc/order.class.php inc/notificationtargetorder.class.php
+msgid "Author"
+msgstr ""
+
+#: inc/order.class.php
+msgid "Budget already used"
+msgstr ""
+
+#: inc/order.class.php
+msgid "Look for late orders"
+msgstr ""
+
+#: inc/reception.class.php templates/order_link_item.html.twig
+msgid "Select"
+msgstr ""
+
+#: inc/order.class.php
+msgid "Send order alert failed"
+msgstr ""
+
+#: inc/reference_supplier.class.php
+#, php-format
+msgid "Supplier for the reference \"%1$s\""
+msgstr ""
+
+#: inc/order_item.class.php
+msgid "Unit price ATI"
+msgstr ""
+
+#: inc/ot.class.php
+msgid "The PDF could not be produced, so the OT document was saved as an HTML file. The reason is in the order.log file of GLPI."
+msgstr ""
+
+#: inc/config.class.php
+msgid "OT documents"
+msgstr ""
+
+#: inc/config.class.php
+msgid "PDF engine"
+msgstr ""
+
+#: inc/config.class.php
+#, php-format
+msgid "mPDF %s, bundled with the plugin: ready"
+msgstr ""
+
+#: inc/config.class.php
+msgid "The bundled mPDF cannot run: the PHP extensions gd and mbstring or the plugin's lib/mpdf directory are missing. OT documents are saved as HTML files."
+msgstr ""

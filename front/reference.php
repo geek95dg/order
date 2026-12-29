@@ -35,7 +35,7 @@ global $CFG_GLPI;
 Session::checkLoginUser();
 
 Html::header(
-    PluginOrderReference::getTypeName(),
+    PluginOrderReference::getTypeName(2),
     $_SERVER['PHP_SELF'],
     "management",
     "PluginOrderMenu",

@@ -27,6 +27,15 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - `front/ot.form.php` served any GLPI document by its number to anyone who can view orders. It now serves only documents attached to an order the user can view; everything else answers 404
 
+### Fixed
+
+- Texts: columns with a wrong header (supplier's product code, item type, entity on the bill tabs), search options with the name of another field, a wrong tag label of the notifications, and several texts that could not be translated
+
+### Changed
+
+- Polish translation completed and corrected: every text of the plugin has one, with one term per notion ("produkt" for a product reference, "pozycja" for an order line, "zasób" for the generated item). Names of order and bill states are stored in the database at installation and stay as they are
+- Code brought in line with the checks of the plugin workflow (PHPStan, Rector, TwigCS, code style); no change in behaviour. A stored OT document or mail header image that exists but cannot be read now answers 404 instead of an empty file
+
 ## [2.14.2] - fork changes on top of upstream 2.12.9
 
 ### Added

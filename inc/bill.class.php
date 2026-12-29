@@ -43,7 +43,7 @@ class PluginOrderBill extends CommonDropdown
 
     public static function getTypeName($nb = 0)
     {
-        return __s("Bill", "order");
+        return $nb > 1 ? __s("Bills", "order") : __s("Bill", "order");
     }
 
 
@@ -56,7 +56,6 @@ class PluginOrderBill extends CommonDropdown
     /**
      * Bills attached to an order, newest first.
      *
-     * @param int  $orders_id
      * @param bool $include_archived Also return bills superseded by a later one
      * @return array<int, array> Raw rows indexed by bill id
      */
@@ -340,7 +339,7 @@ class PluginOrderBill extends CommonDropdown
             echo "<tr>";
             echo "<th>" . __s("Type") . "</th>";
             echo "<th>" . __s("Entity") . "</th>";
-            echo "<th>" . __s("Reference") . "</th>";
+            echo "<th>" . __s("Product reference", "order") . "</th>";
             echo "<th>" . __s("Status") . "</th>";
             echo "</tr>";
 
@@ -440,7 +439,7 @@ class PluginOrderBill extends CommonDropdown
             echo "</a>";
             echo "</li></ul></th>";
             echo "<th>" . __s("Type") . "</th>";
-            echo "<th>" . __s("Manufacturer") . "</th>";
+            echo "<th>" . __s("Entity") . "</th>";
             echo "<th>" . __s("Product reference", "order") . "</th>";
             echo "</tr>";
 
@@ -469,7 +468,7 @@ class PluginOrderBill extends CommonDropdown
             echo "<table class='tab_cadre_fixe'>";
 
             echo "<th></th>";
-            echo "<th>" . __s("Reference") . "</th>";
+            echo "<th>" . __s("Product reference", "order") . "</th>";
             echo "<th>" . __s("Type") . "</th>";
             echo "<th>" . __s("Model") . "</th>";
             echo "<th>" . __s("Bill", "order") . "</th>";

@@ -91,11 +91,7 @@ class PluginOrderReception extends CommonDBChild
 
         foreach ($result as $fields) {
             $this->fields = $fields;
-            if (is_array($this->fields) && count($this->fields)) {
-                return true;
-            } else {
-                return false;
-            }
+            return is_array($this->fields) && count($this->fields);
         }
 
         return false;
@@ -106,11 +102,7 @@ class PluginOrderReception extends CommonDBChild
     {
         $order_item = new PluginOrderOrder_Item();
         $order_item->getFromDB($detailID);
-        if ($order_item->fields["states_id"] == $states_id) {
-            return true;
-        } else {
-            return false;
-        }
+        return $order_item->fields["states_id"] == $states_id;
     }
 
 
@@ -200,7 +192,7 @@ class PluginOrderReception extends CommonDBChild
 
         echo "<tr class='tab_bg_1'>";
 
-        echo "<td>" . __s("Reference") . ": </td>";
+        echo "<td>" . __s("Product reference", "order") . ": </td>";
         echo "<td>";
         if ($this->fields['itemtype'] == 'PluginOrderReferenceFree') {
             echo $order_reference->fields["name"];
@@ -507,7 +499,7 @@ class PluginOrderReception extends CommonDBChild
                         'rand' => $rand,
                     ],
                 );
-                echo "&nbsp;<button type='button' class='btn btn-secondary btn-sm' onclick='selectNItems(\"mass" . self::class . sprintf("%d\", \"dropdown_nb_items_to_check_top_%d\")'>", $rand, $rand) . __s("Select") . "</button>";
+                echo "&nbsp;<button type='button' class='btn btn-secondary btn-sm' onclick='selectNItems(\"mass" . self::class . sprintf("%d\", \"dropdown_nb_items_to_check_top_%d\")'>", $rand, $rand) . __s("Select", "order") . "</button>";
                 echo "</span>";
             }
 
@@ -521,7 +513,7 @@ class PluginOrderReception extends CommonDBChild
                 echo "<th>" . __s("ID") . "</th>";
             }
 
-            echo "<th>" . __s("Reference") . "</th>";
+            echo "<th>" . __s("Product reference", "order") . "</th>";
             echo "<th>" . __s("Status") . "</th>";
             echo "<th>" . __s("Entity") . "</th>";
             echo "<th>" . __s("Delivery date") . "</th>";
@@ -625,7 +617,7 @@ class PluginOrderReception extends CommonDBChild
                             'rand' => $rand,
                         ],
                     );
-                    echo "&nbsp;<button type='button' class='btn btn-secondary btn-sm' onclick='selectNItems(\"mass" . self::class . sprintf("%d\", \"dropdown_nb_items_to_check_bottom_%d\")'>", $rand, $rand) . __s("Select") . "</button>";
+                    echo "&nbsp;<button type='button' class='btn btn-secondary btn-sm' onclick='selectNItems(\"mass" . self::class . sprintf("%d\", \"dropdown_nb_items_to_check_bottom_%d\")'>", $rand, $rand) . __s("Select", "order") . "</button>";
                     echo "</span>";
                 }
 

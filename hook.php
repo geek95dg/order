@@ -146,9 +146,9 @@ function plugin_order_getDropdown()
             'PluginOrderAccountsection'   => __s("Account section", "order"),
             'PluginOrderDocumentCategory' => __s("Orders", "order"),
         ];
-    } else {
-        return [];
     }
+
+    return [];
 }
 
 
@@ -225,9 +225,9 @@ function plugin_order_getDatabaseRelations()
                 "glpi_plugin_order_profiles" => "profiles_id",
             ],
         ];
-    } else {
-        return [];
     }
+
+    return [];
 }
 
 
@@ -308,10 +308,9 @@ function plugin_order_giveItem($type, $ID, $data, $num)
                     getTableForItemType($type_class),
                     $itemnum,
                 );
-            } else {
-                return " ";
             }
-            // no break
+
+            return " ";
         case "glpi_plugin_order_references.models_id":
             $model_class = PluginOrderReference::getModelClassForItemtype($itemtype);
             if ($model_class !== null) {
@@ -319,16 +318,15 @@ function plugin_order_giveItem($type, $ID, $data, $num)
                     getTableForItemType($model_class),
                     $itemnum,
                 );
-            } else {
-                return " ";
             }
-            // no break
+
+            return " ";
         case "glpi_plugin_order_references.templates_id":
             if (!$itemnum) {
                 return " ";
-            } else {
-                return $reference->getTemplateName($itemtype, $itemnum);
             }
+
+            return $reference->getTemplateName($itemtype, $itemnum);
     }
 
     return "";
@@ -415,7 +413,7 @@ function plugin_order_prepend_mail_header(QueuedNotification $item)
     // would take the notification - and the user action raising it - down with
     // it. Failures are logged and the message goes out without the image.
     try {
-        if (!is_array($item->input ?? null)) {
+        if (!is_array($item->input)) {
             return;
         }
 
@@ -480,9 +478,9 @@ function plugin_order_prepend_mail_header(QueuedNotification $item)
         );
 
         $item->input['body_html'] = ($count > 0 && is_string($patched)) ? $patched : $img . $html;
-    } catch (\Throwable $e) {
+    } catch (Throwable $throwable) {
         trigger_error(
-            'Order plugin: could not prepend the mail header (' . $e->getMessage() . ')',
+            'Order plugin: could not prepend the mail header (' . $throwable->getMessage() . ')',
             E_USER_WARNING,
         );
     }

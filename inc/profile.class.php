@@ -28,7 +28,7 @@
  * -------------------------------------------------------------------------
  */
 
-
+use Glpi\DBAL\QueryExpression;
 
 class PluginOrderProfile extends CommonDBTM
 {
@@ -157,7 +157,7 @@ class PluginOrderProfile extends CommonDBTM
         if ($seed_new_rights) {
             $DB->update(
                 'glpi_profilerights',
-                ['rights' => new \Glpi\DBAL\QueryExpression($DB->quoteName('rights') . ' | ' . $new_rights)],
+                ['rights' => new QueryExpression($DB->quoteName('rights') . ' | ' . $new_rights)],
                 [
                     'name'   => 'plugin_order_order',
                     'rights' => ['&', UPDATE],
