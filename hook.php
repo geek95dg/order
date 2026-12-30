@@ -164,12 +164,19 @@ function plugin_order_getDatabaseRelations()
             }
         }
 
+        // When GLPI purges a record, or checks whether it is used, it queries the
+        // tables and fields declared here for that record's table. One that does not
+        // exist makes the operation fail with an SQL error. GLPI also validates the
+        // whole list on every purge, and logs a warning for a field it cannot match
+        // to a table by its name.
         return [
             "glpi_plugin_order_orderpayments" => [
                 "glpi_plugin_order_orders" => "plugin_order_orderpayments_id",
             ],
             "glpi_plugin_order_ordertaxes" => [
-                "glpi_plugin_order_orders" => ["plugin_order_ordertaxes_id", "plugin_order_ordertaxes_ecotax_id"],
+                // Not plugin_order_ordertaxes_ecotax_id: its name does not follow GLPI's
+                // foreign key convention, so GLPI only logs a warning and ignores it.
+                "glpi_plugin_order_orders" => "plugin_order_ordertaxes_id",
                 "glpi_plugin_order_orders_items" => "plugin_order_ordertaxes_id",
             ],
             "glpi_plugin_order_ordertypes" => [
@@ -179,7 +186,7 @@ function plugin_order_getDatabaseRelations()
                 "glpi_plugin_order_orders" => "plugin_order_orderstates_id",
             ],
             "glpi_plugin_order_accountsections" => [
-                "glpi_plugin_order_accountsections" => "plugin_order_accountsections_id",
+                "glpi_plugin_order_orders" => "plugin_order_accountsections_id",
             ],
             "glpi_plugin_order_analyticnatures" => [
                 "glpi_plugin_order_orders_items" => "plugin_order_analyticnatures_id",
@@ -220,9 +227,6 @@ function plugin_order_getDatabaseRelations()
             ],
             "glpi_locations" => [
                 "glpi_plugin_order_orders" => "locations_id",
-            ],
-            "glpi_profiles" => [
-                "glpi_plugin_order_profiles" => "profiles_id",
             ],
         ];
     } else {

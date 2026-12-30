@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- Deleting a GLPI profile no longer fails with an SQL error after its rights and user assignments were already removed: the plugin declared a relation to a table it drops itself
+- An account section can be deleted again, and GLPI now sees the orders that use it: it offers a replacement, and requires one when the account section is mandatory
+- No more "Invalid relations declared" warning in `php-errors.log` each time a record is purged, for example on every agent inventory
 - OT/invoicing massive actions require their dedicated right server-side, instead of being runnable by read-only users
 - The reminder cron no longer consumes thresholds while notifications are disabled or the reminder notification is inactive
 - Unticking every position in the invoicing picker aborts with a message instead of billing the whole order
