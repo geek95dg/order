@@ -533,6 +533,33 @@ foreach ([PluginOrderOrderPayment::class => ['name' => 'QA-OR 30 days net'], Plu
         ok($item->delete(['id' => $item->getID(), '_replace_by' => 0], true), "{$class} purged");
     });
 }
+step('purge an account section', static function (): void {
+    $config  = new PluginOrderConfig();
+    $setting = static function (int $mandatory) use ($config): void {
+        $config->update(['id' => 1, 'order_accountsection_display' => 1, 'order_accountsection_mandatory' => $mandatory]);
+        PluginOrderConfig::getConfig(true);
+    };
+    $section = row(PluginOrderAccountsection::class, ['name' => 'QA-OR 215000']);
+    $id      = $section->getID();
+    $uses    = static fn(int $section_id): int => countElementsInTable('glpi_plugin_order_orders', ['plugin_order_accountsections_id' => $section_id]);
+    $used    = $uses($id);
+    ok($used > 0 && $section->isUsed(), 'account section is known to be in use');
+    $setting(1);
+    same([false, $used], [(bool) $section->delete(['id' => $id], true), $uses($id)], 'a mandatory section in use is not deleted without a replacement');
+    messages();
+    $other = mk(PluginOrderAccountsection::class, ['name' => 'QA-OR other section']);
+    ok($section->delete(['id' => $id, '_replace_by' => $other], true), 'a mandatory section is replaced');
+    same([0, $used], [$uses($id), $uses($other)], 'the orders have the other section');
+    $setting(0);
+    $section->getFromDB($other);
+    ok($section->delete(['id' => $other], true), 'a section that is not mandatory is deleted');
+    same(0, $uses($other), 'no order keeps its number');
+});
+step('purge a profile', static function (): void {
+    $id = mk(Profile::class, ['name' => 'QA-OR throwaway', 'interface' => 'central']);
+    ok((new Profile())->delete(['id' => $id], true), 'a GLPI profile can be purged');
+    same(0, countElementsInTable('glpi_profilerights', ['profiles_id' => $id]), 'with its rights');
+});
 step('purge a document category', static function (): void {
     $id = mk(DocumentCategory::class, ['name' => 'QA-OR throwaway']);
     $prefix = new PluginOrderDocumentCategory();
