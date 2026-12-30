@@ -47,7 +47,7 @@ class PluginOrderAccountsection extends CommonDropdown
      * an empty section (PluginOrderOrder::prepareInputForUpdate()) and would keep
      * the id of the deleted one.
      */
-    private static function isMandatoryOnOrders(): bool
+    private function isMandatoryOnOrders(): bool
     {
         $config = PluginOrderConfig::getConfig();
 
@@ -57,7 +57,7 @@ class PluginOrderAccountsection extends CommonDropdown
     public function showDeleteConfirmForm()
     {
         // Leaves out GLPI's choice to blank all uses of the section
-        $this->must_be_replace = self::isMandatoryOnOrders();
+        $this->must_be_replace = $this->isMandatoryOnOrders();
 
         return parent::showDeleteConfirmForm();
     }
@@ -67,7 +67,7 @@ class PluginOrderAccountsection extends CommonDropdown
         // Also covers the massive action, which never asks for a replacement
         if (
             (int) ($this->input['_replace_by'] ?? 0) <= 0
-            && self::isMandatoryOnOrders()
+            && $this->isMandatoryOnOrders()
             && $this->isUsed()
         ) {
             Session::addMessageAfterRedirect(__s("An account section is mandatory !", "order"), false, ERROR);
