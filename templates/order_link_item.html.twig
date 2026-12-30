@@ -92,10 +92,11 @@
                             ]
                         ) %}
                         <button type='button' class='btn btn-secondary btn-sm' onclick='selectNItems("mass{{ classname }}{{ rand }}", "dropdown_nb_items_to_check_top_{{ rand }}")'>
-                            {{ __("Select") }}
+                            {{ __("Select", "order") }}
                         </button>
                     </span>
-                    <script>
+                    {# Html::scriptBlock() prints the tag, so these scripts get a CSP nonce as soon as GLPI has one. #}
+                    {% set select_n_items_js %}
                         function selectNItems(container_id, select_id) {
                             var selectElement = document.getElementById(select_id);
                             if (!selectElement) {
@@ -120,7 +121,8 @@
                                 }
                             });
                         }
-                    </script>
+                    {% endset %}
+                    {{ call('Html::scriptBlock', [select_n_items_js])|raw }}
                 </div>
             {% endif %}
             <table id="{{ datatable_id }}" class="table {{ table_class_style|default('table-hover table-sm') }} mb-1">
@@ -281,15 +283,16 @@
             {% endif %}
         </div>
 
-        <script type="text/javascript">
+        {% set filters_js %}
         $(function() {
             $('.filter-select-multiple').select2();
         });
-        </script>
+        {% endset %}
+        {{ call('Html::scriptBlock', [filters_js])|raw }}
     {% endif %}
 
     {% if hide_and_show %}
-        <script>
+        {% set toggle_table_js %}
             $(function() {
                 // Toggle button functionality
                 $('#toggle-table-{{ datatable_id }}').on('click', function() {
@@ -333,6 +336,7 @@
                     });
                 });
             });
-        </script>
+        {% endset %}
+        {{ call('Html::scriptBlock', [toggle_table_js])|raw }}
     {% endif %}
 {% endif %}

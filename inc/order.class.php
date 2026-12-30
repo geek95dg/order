@@ -34,7 +34,10 @@ use Odtphp\Exceptions\OdfException;
 use Odtphp\Exceptions\SegmentException;
 use Odtphp\Odf;
 use Safe\DateTime;
+use Safe\Exceptions\JsonException;
 
+use function Safe\json_decode;
+use function Safe\json_encode;
 use function Safe\preg_match;
 
 class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterface
@@ -217,10 +220,10 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
     {
         if ($this->isNewID($this->getID())) {
             return true;
-        } else {
-            return $this->isDraft()
-                || $this->isWaitingForApproval();
         }
+
+        return $this->isDraft()
+            || $this->isWaitingForApproval();
     }
 
 
@@ -229,11 +232,11 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         //If it's an order creation -> do not display form
         if (!$orders_id) {
             return false;
-        } else {
-            return $this->canValidateOrder()
-                || $this->canUndoValidation()
-                || $this->canCancelOrder();
         }
+
+        return $this->canValidateOrder()
+            || $this->canUndoValidation()
+            || $this->canCancelOrder();
     }
 
 
@@ -244,22 +247,22 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         //If no validation process -> can validate if order is in draft state
         if (!$config->useValidation()) {
             return $this->isDraft();
-        } else {
-            //Validation process is used
-
-            //If order is canceled, cannot validate !
-            if ($this->isCanceled()) {
-                return false;
-            }
-
-            //If no right to validate
-            if (!self::canValidate()) {
-                return false;
-            } else {
-                return $this->isDraft()
-                   || $this->isWaitingForApproval();
-            }
         }
+
+        //Validation process is used
+
+        //If order is canceled, cannot validate !
+        if ($this->isCanceled()) {
+            return false;
+        }
+
+        //If no right to validate
+        if (!self::canValidate()) {
+            return false;
+        }
+
+        return $this->isDraft()
+           || $this->isWaitingForApproval();
     }
 
 
@@ -275,9 +278,9 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         $config = PluginOrderConfig::getConfig();
         if (!$config->useValidation()) {
             return false;
-        } else {
-            return $this->isDraft();
         }
+
+        return $this->isDraft();
     }
 
 
@@ -382,7 +385,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
             'id'            => 3,
             'table'         => 'glpi_plugin_order_ordertaxes',
             'field'         => 'name',
-            'name'          => __s('VAT', 'order') . ' ' . __s('Postage', 'order'),
+            'name'          => __s('VAT on postage', 'order'),
             'datatype'      => 'dropdown',
             'checktype'     => 'text',
             'displaytype'   => 'dropdown',
@@ -490,7 +493,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
             'id'            => 13,
             'table'         => self::getTable(),
             'field'         => 'deliverydate',
-            'name'          => __s('Delivery due date'),
+            'name'          => __s('Delivery date'),
             'datatype'      => 'date',
             'checktype'     => 'date',
             'displaytype'   => 'date',
@@ -674,7 +677,9 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
     {
         if ($item instanceof Budget) {
             return __s("Orders", "order");
-        } elseif ($item instanceof self) {
+        }
+
+        if ($item instanceof self) {
             $ong    = [];
             $config = PluginOrderConfig::getConfig();
             if (
@@ -760,9 +765,11 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
             ) {
                 Session::addMessageAfterRedirect(__s("An order number is mandatory !", "order"), false, ERROR);
                 return [];
-            } elseif (
+            }
+
+            if (
                 !isset($input["name"])
-                    || $input["name"] == ''
+                || $input["name"] == ''
             ) {
                 $input["name"] = $input["num_order"];
             }
@@ -882,17 +889,11 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
     public function shouldBeAlreadyDelivered($check_all_status = false)
     {
         if ($check_all_status || $this->isApproved() || $this->isPartiallyDelivered()) {
-            if (
-                !is_null($this->fields['duedate']) && $this->fields['duedate'] != ''
-                && (new DateTime($this->fields['duedate']) < new DateTime())
-            ) {
-                return true;
-            } else {
-                return false;
-            }
-        } else {
-            return false;
+            return !is_null($this->fields['duedate']) && $this->fields['duedate'] != ''
+                && (new DateTime($this->fields['duedate']) < new DateTime());
         }
+
+        return false;
     }
 
 
@@ -1145,7 +1146,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "</tr>";
 
         /* TVA ecotax price */
-        echo "<tr class='tab_bg_1'><td>" . __s("VAT", "order") . " " . __s("Eco-responsibility fees", "order") . ": </td><td>";
+        echo "<tr class='tab_bg_1'><td>" . __s("VAT on Eco-responsibility fees", "order") . ": </td><td>";
         $PluginOrderConfig = new PluginOrderConfig();
         $default_taxes     = $PluginOrderConfig->getDefaultTaxes();
 
@@ -1166,7 +1167,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "</td>";
 
         /* tva port price */
-        echo "<td>" . __s("VAT", "order") . " " . __s("Postage", "order") . ": </td><td>";
+        echo "<td>" . __s("VAT on postage", "order") . ": </td><td>";
         $PluginOrderConfig = new PluginOrderConfig();
         $default_taxes     = $PluginOrderConfig->getDefaultTaxes();
 
@@ -1265,7 +1266,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "</tr>";
 
         echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Associable to a ticket") . "&nbsp;:</td><td>";
+        echo "<td>" . __s("Associable to a ticket") . ":</td><td>";
         if ($canedit) {
             Dropdown::showYesNo('is_helpdesk_visible', $this->fields['is_helpdesk_visible']);
         } else {
@@ -1303,7 +1304,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "</tr>";
 
         echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Global discount to apply to items", 'order') . "&nbsp;:</td><td>";
+        echo "<td>" . __s("Global discount to apply to items", 'order') . ":</td><td>";
         if ($canedit) {
             echo "<input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='global_discount' size='5'"
             . ' value="' . Html::formatNumber($this->fields["global_discount"], true) . "\" class='smalldecimal'>";
@@ -1323,7 +1324,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
             echo "<span style='display:none'>";
         }
 
-        echo __s("Account section", "order") . " :";
+        echo __s("Account section", "order") . ":";
         if (!$config->isAccountSectionDisplayed()) {
             echo "</span>";
         }
@@ -1362,7 +1363,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "<tr class='tab_bg_1'>";
         echo "<td colspan='2' class='center'>" . $datestring;
         if (!$template && !empty($this->fields['template_name'])) {
-            echo "<span class='small_space'>(" . __s("Template name") . "&nbsp;: "
+            echo "<span class='small_space'>(" . __s("Template name") . ": "
             . $this->fields['template_name'] . ")</span>";
         }
 
@@ -1395,7 +1396,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         echo "<tr class='tab_bg_1'>";
         echo "<td colspan='2'>";
         echo "<table class='format'>";
-        echo "<tr class='tab_bg_1'><td>" . __s("Author") . ":</td><td style='width: 170px;'>";
+        echo "<tr class='tab_bg_1'><td>" . __s("Author", "order") . ":</td><td style='width: 170px;'>";
         if ($canedit) {
             $value = $template == 'newcomp' ? Session::getLoginUserID() : $this->fields['users_id'];
             User::Dropdown([
@@ -1708,9 +1709,9 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
             }
 
             return (countElementsInTable("glpi_plugin_order_orders_items", $where));
-        } else {
-            return false;
         }
+
+        return false;
     }
 
 
@@ -2310,14 +2311,14 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
 
             echo "<br><div class='center'>";
             echo "<table class='tab_cadre' width='15%'>";
-            echo "<tr class='tab_bg_2'><td>" . __s("Budget already used") . ": </td>";
+            echo "<tr class='tab_bg_2'><td>" . __s("Budget already used", "order") . ": </td>";
             echo "<td>";
             echo Html::formatNumber($total) . "</td>";
             echo "</tr>";
             echo "</table></div>";
         } else {
             echo "<table class='tab_cadre_fixe'>";
-            echo "<tr><td class='center'>" . __s("No item to display") . "</td></tr>";
+            echo "<tr><td class='center'>" . __s("No results found") . "</td></tr>";
             echo "</table>";
         }
     }
@@ -2331,22 +2332,15 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         //If no begin date on a budget : do not display a warning
         if (empty($budget->fields['begin_date'])) {
             return true;
-        } else {
-            //There's a begin date and order date is prior to it
-            if ($input['order_date'] < $budget->getField('begin_date')) {
-                return false;
-            }
-
-            //There's an end date and order date is above it
-            if (
-                !empty($budget->fields['end_date'])
-                && $input['order_date'] > $budget->getField('end_date')
-            ) {
-                return false;
-            }
         }
 
-        return true;
+        //There's a begin date and order date is prior to it
+        if ($input['order_date'] < $budget->getField('begin_date')) {
+            return false;
+        }
+
+        //There's no end date, or order date is not above it
+        return empty($budget->fields['end_date']) || $input['order_date'] <= $budget->getField('end_date');
     }
 
 
@@ -2417,8 +2411,6 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
      *
      * Anything added while the order was open is attached to that bill, so the
      * order goes back to being fully invoiced instead of half covered.
-     *
-     * @return bool
      */
     public function confirmExistingInvoice(int $orders_id): bool
     {
@@ -2441,7 +2433,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
             return false;
         }
 
-        $current_bill_id = (int) array_key_first($bills);
+        $current_bill_id = array_key_first($bills);
 
         $items = $DB->request([
             'FROM'  => PluginOrderOrder_Item::getTable(),
@@ -2513,11 +2505,13 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
         // Compare BUDGET value to TOTAL_HT value
         if ($total_HT > $budget->getField('value')) {
             return PluginOrderOrder::ORDER_IS_OVER_BUDGET;
-        } elseif ($total_HT == $budget->getField('value')) {
-            return PluginOrderOrder::ORDER_IS_EQUAL_BUDGET;
-        } else {
-            return PluginOrderOrder::ORDER_IS_UNDER_BUDGET;
         }
+
+        if ($total_HT == $budget->getField('value')) {
+            return PluginOrderOrder::ORDER_IS_EQUAL_BUDGET;
+        }
+
+        return PluginOrderOrder::ORDER_IS_UNDER_BUDGET;
     }
 
 
@@ -2569,12 +2563,11 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
      */
     public static function cronInfo($name)
     {
-        switch ($name) {
-            case 'notInvoicedReminder':
-                return ['description' => __s("Remind about orders not invoiced", "order")];
-        }
-
-        return ['description' => $name];
+        return match ($name) {
+            'notInvoicedReminder' => ['description' => __s("Remind about orders not invoiced", "order")],
+            'computeLateOrders' => ['description' => __s("Look for late orders", "order")],
+            default => ['description' => $name],
+        };
     }
 
 
@@ -2774,11 +2767,11 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
                     if (NotificationEvent::raiseEvent('duedate', new PluginOrderOrder(), $options)) {
                         if ($task) {
                             $task->log(Dropdown::getDropdownName("glpi_entities", $entity)
-                            . sprintf('&nbsp;:  %s%s', $message, PHP_EOL));
+                            . sprintf(': %s%s', $message, PHP_EOL));
                             $task->addVolume(1);
                         } else {
                             Session::addMessageAfterRedirect(Dropdown::getDropdownName("glpi_entities", $entity)
-                                                      . ('&nbsp;:  ' . $message));
+                                                      . (': ' . $message));
                         }
 
                         $input["type"]     = Alert::THRESHOLD;
@@ -2791,10 +2784,10 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
                         }
                     } elseif ($task) {
                         $task->log(Dropdown::getDropdownName("glpi_entities", $entity)
-                            . "&nbsp;: Send order alert failed\n");
+                            . ": " . __s("Send order alert failed", "order") . "\n");
                     } else {
                         Session::addMessageAfterRedirect(Dropdown::getDropdownName("glpi_entities", $entity)
-                                                  . "&nbsp;: Send order alert failed", false, ERROR);
+                                                  . ": " . __s("Send order alert failed", "order"), false, ERROR);
                     }
                 }
             }
@@ -2953,6 +2946,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
                 foreach ($ids as $id) {
                     $ma->itemDone($item->getType(), $id, MassiveAction::ACTION_NORIGHT);
                 }
+
                 $ma->addMessage(__s("You are not allowed to generate OT documents", "order"));
                 return;
             }
@@ -2971,6 +2965,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
                     if (!empty($result['bill_id'])) {
                         $msg .= ' - ' . sprintf(__s("Bill #%s created", "order"), $result['bill_id']);
                     }
+
                     Session::addMessageAfterRedirect($msg, true, INFO);
                 } else {
                     $ma->itemDone($item->getType(), $id, MassiveAction::ACTION_KO);
@@ -2991,6 +2986,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
                 foreach ($ids as $id) {
                     $ma->itemDone($item->getType(), $id, MassiveAction::ACTION_NORIGHT);
                 }
+
                 $ma->addMessage(__s("You are not allowed to create bills", "order"));
                 return;
             }
@@ -3002,6 +2998,7 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
                 foreach ($ids as $id) {
                     $ma->itemDone($item->getType(), $id, MassiveAction::ACTION_KO);
                 }
+
                 $ma->addMessage(__s("An invoice number is required", "order"));
                 return;
             }
@@ -3011,13 +3008,14 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
             // null = the whole order; a list = exactly those positions.
             $item_ids = null;
             if (count($ids) === 1 && !empty($input['invoice_items_shown'])) {
-                $item_ids = array_filter(array_map('intval', (array) ($input['invoice_items'] ?? [])));
+                $item_ids = array_filter(array_map(intval(...), (array) ($input['invoice_items'] ?? [])));
                 if ($item_ids === []) {
                     // Every checkbox was unticked: billing the whole order here
                     // would be the opposite of what the user asked for.
                     foreach ($ids as $id) {
                         $ma->itemDone($item->getType(), $id, MassiveAction::ACTION_KO);
                     }
+
                     $ma->addMessage(__s("No position selected for this bill", "order"));
                     return;
                 }
@@ -3545,10 +3543,17 @@ class PluginOrderOrder extends CommonDBTM implements DefaultSearchRequestInterfa
                         'WHERE' => ['is_active' => 1],
                     ]) as $definition
                 ) {
-                    $capacities = json_decode((string) $definition['capacities'], true);
+                    try {
+                        $capacities = json_decode((string) $definition['capacities'], true);
+                    } catch (JsonException) {
+                        // Empty or damaged: the definition starts with a new list
+                        $capacities = [];
+                    }
+
                     if (!is_array($capacities)) {
                         $capacities = [];
                     }
+
                     $capacities[] = ['name' => 'PluginOrderOrderableCapacity'];
                     $DB->update('glpi_assets_assetdefinitions', [
                         'capacities' => json_encode($capacities),

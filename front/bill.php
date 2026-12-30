@@ -30,7 +30,7 @@
 
 Session::checkRight("plugin_order_bill", READ);
 
-Html::header(PluginOrderBill::getTypeName(), $_SERVER['PHP_SELF'], "management", "PluginOrderMenu", "bill");
+Html::header(PluginOrderBill::getTypeName(2), $_SERVER['PHP_SELF'], "management", "PluginOrderMenu", "bill");
 
 Search::show('PluginOrderBill');
 

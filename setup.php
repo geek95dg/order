@@ -29,10 +29,11 @@
  */
 
 use Glpi\Asset\AssetDefinitionManager;
+use Glpi\Http\Firewall;
 
 use function Safe\define;
 
-define('PLUGIN_ORDER_VERSION', '2.14.2');
+define('PLUGIN_ORDER_VERSION', '2.14.3');
 
 // Minimal GLPI version, inclusive
 define("PLUGIN_ORDER_MIN_GLPI", "11.0.0");
@@ -101,10 +102,10 @@ function plugin_init_order()
 
     // Mail clients fetch the configured header image without a GLPI session,
     // so that one endpoint is exempt from the authentication firewall.
-    \Glpi\Http\Firewall::addPluginStrategyForLegacyScripts(
+    Firewall::addPluginStrategyForLegacyScripts(
         'order',
         '#^/front/mailheader\.php$#',
-        \Glpi\Http\Firewall::STRATEGY_NO_CHECK,
+        Firewall::STRATEGY_NO_CHECK,
     );
 
     /* Init current profile */

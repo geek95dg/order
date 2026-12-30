@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [UNRELEASED]
 
+### Security
+
+- `front/ot.form.php` served any GLPI document by its number to anyone who can view orders. It now serves only documents attached to an order the user can view; everything else answers 404 (2.14.3)
+
 ### Added
 
 - Orders list: default sort by creation date, newest first
@@ -39,14 +43,17 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   assignable assets (including GLPI 11 custom assets): an array value reaching a
   single-select dropdown triggered `strlen(): ... array given`
 - Fix `Take item delivery` and `Cancel reception` action for `Software License`
+- Texts: columns with a wrong header (supplier's product code, item type, entity on the bill tabs), search options with the name of another field, a wrong tag label of the notifications, and several texts that could not be translated
 
 ### Changed
 
 - Order item rows are now expanded by default
 - Polish translation for the OT and invoicing actions
+- Polish translation completed and corrected: every text of the plugin has one, with one term per notion ("produkt" for a product reference, "pozycja" for an order line, "zasób" for the generated item). Names of order and bill states are stored in the database at installation and stay as they are
 - The OT popup field feeding the document's Order column is labeled "ORDER number"
 - Plugin buttons use semantic Tabler classes, so custom themes cannot leave them unreadable
 - Synchronised with upstream pluginsGLPI/order 2.12.9; custom assets now become orderable through the upstream "Orderable" capacity, granted automatically on upgrade to definitions that were already in use
+- Code brought in line with the checks of the plugin workflow (PHPStan, Rector, TwigCS, code style); no change in behaviour. A stored OT document or mail header image that exists but cannot be read now answers 404 instead of an empty file
 
 ## [2.12.9] - 2026-08-04
 
