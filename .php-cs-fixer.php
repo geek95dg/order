@@ -5,6 +5,8 @@ use PhpCsFixer\Finder;
 
 $finder = Finder::create()
     ->in(__DIR__)
+    // lib/: third-party code bundled as is (the PDF engine, lib/mpdf/README.md).
+    ->exclude('lib')
     ->name('*.php')
     ->ignoreVCSIgnored(true);
 

@@ -15,6 +15,9 @@ parameters:
     scanDirectories:
         - ../../src
         - ../../tests
+        # The bundled PDF engine: its classes are known, its code (third
+        # party, lib/mpdf/README.md) is not analysed.
+        - lib/mpdf
     bootstrapFiles:
         - ../../stubs/glpi_constants.php
         - ../../vendor/autoload.php

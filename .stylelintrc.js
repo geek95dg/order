@@ -4,6 +4,7 @@ module.exports = {
     ],
     ignoreFiles: [
         'node_modules/**/*',
-        'vendor/**/*'
+        'vendor/**/*',
+        'lib/**/*'
     ],
 };

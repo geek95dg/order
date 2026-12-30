@@ -1356,3 +1356,24 @@ msgstr ""
 #: inc/order_item.class.php
 msgid "Unit price ATI"
 msgstr ""
+
+#: inc/ot.class.php
+msgid "The PDF could not be produced, so the OT document was saved as an HTML file. The reason is in the order.log file of GLPI."
+msgstr ""
+
+#: inc/config.class.php
+msgid "OT documents"
+msgstr ""
+
+#: inc/config.class.php
+msgid "PDF engine"
+msgstr ""
+
+#: inc/config.class.php
+#, php-format
+msgid "mPDF %s, bundled with the plugin: ready"
+msgstr ""
+
+#: inc/config.class.php
+msgid "The bundled mPDF cannot run: the PHP extensions gd and mbstring or the plugin's lib/mpdf directory are missing. OT documents are saved as HTML files."
+msgstr ""
