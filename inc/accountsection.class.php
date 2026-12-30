@@ -40,6 +40,43 @@ class PluginOrderAccountsection extends CommonDropdown
         return __s("Account section", "order");
     }
 
+    /**
+     * Is an account section required on every order?
+     *
+     * Then a section in use may only be replaced, never blanked: the order refuses
+     * an empty section (PluginOrderOrder::prepareInputForUpdate()) and would keep
+     * the id of the deleted one.
+     */
+    private function isMandatoryOnOrders(): bool
+    {
+        $config = PluginOrderConfig::getConfig();
+
+        return $config->isAccountSectionDisplayed() && $config->isAccountSectionMandatory();
+    }
+
+    public function showDeleteConfirmForm()
+    {
+        // Leaves out GLPI's choice to blank all uses of the section
+        $this->must_be_replace = $this->isMandatoryOnOrders();
+
+        return parent::showDeleteConfirmForm();
+    }
+
+    public function pre_deleteItem()
+    {
+        // Also covers the massive action, which never asks for a replacement
+        if (
+            (int) ($this->input['_replace_by'] ?? 0) <= 0
+            && $this->isMandatoryOnOrders()
+            && $this->isUsed()
+        ) {
+            Session::addMessageAfterRedirect(__s("An account section is mandatory !", "order"), false, ERROR);
+            return false;
+        }
+
+        return parent::pre_deleteItem();
+    }
+
     public static function install(Migration $migration)
     {
         /** @var DBmysql $DB */
